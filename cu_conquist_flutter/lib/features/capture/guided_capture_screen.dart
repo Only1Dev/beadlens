@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../../core/app_theme.dart';
@@ -202,6 +203,41 @@ class _GuidedCaptureScreenState extends ConsumerState<GuidedCaptureScreen> {
     }
   }
 
+  Future<void> _pickFromGallery() async {
+    if (_processingShot) return;
+    setState(() => _processingShot = true);
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.gallery);
+      if (picked == null) {
+        if (mounted) setState(() => _processingShot = false);
+        return;
+      }
+      final rawBytes = await picked.readAsBytes();
+      final processed = await compute(_prepareAndScoreImage, rawBytes);
+      if (!mounted) return;
+      setState(() {
+        _capturedJpeg = processed.jpegBytes;
+        _capturedWidth = processed.width;
+        _capturedHeight = processed.height;
+        _capturedTilt = null;
+        _capturedStability = null;
+        _lightingScore = processed.lightingScore;
+        _lightingWarning = processed.warning;
+        _processingShot = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _processingShot = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not load image: $e'),
+          backgroundColor: BeadLensTheme.failRed,
+        ),
+      );
+    }
+  }
+
   Future<void> _submitInspection() async {
     final bytes = _capturedJpeg;
     if (bytes == null || _submitting) return;
@@ -253,10 +289,6 @@ class _GuidedCaptureScreenState extends ConsumerState<GuidedCaptureScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_permissionConfirmed) {
-      return _PermissionExplainer(onContinue: _initCamera);
-    }
-
     if (_capturedJpeg != null) {
       return _ReviewCaptureView(
         jpegBytes: _capturedJpeg!,
@@ -269,6 +301,14 @@ class _GuidedCaptureScreenState extends ConsumerState<GuidedCaptureScreen> {
         submitting: _submitting,
         onRetake: () => setState(() => _capturedJpeg = null),
         onSubmit: _submitInspection,
+      );
+    }
+
+    if (!_permissionConfirmed) {
+      return _PermissionExplainer(
+        onContinue: _initCamera,
+        onPickFile: _pickFromGallery,
+        busy: _processingShot,
       );
     }
 
@@ -315,6 +355,12 @@ class _GuidedCaptureScreenState extends ConsumerState<GuidedCaptureScreen> {
                         style: const TextStyle(color: Colors.white70),
                       ),
                       const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: _processingShot ? null : _pickFromGallery,
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: const Text('Upload Weld Photo'),
+                      ),
+                      const SizedBox(height: 10),
                       OutlinedButton(
                         onPressed: _initCamera,
                         child: const Text('Retry Camera'),
@@ -423,43 +469,57 @@ class _GuidedCaptureScreenState extends ConsumerState<GuidedCaptureScreen> {
                   // Bottom shutter bar.
                   Positioned(
                     bottom: 24,
-                    left: 0,
-                    right: 0,
+                    left: 24,
+                    right: 24,
                     child: Column(
                       children: [
-                        GestureDetector(
-                          onTap: _processingShot ? null : _capturePhoto,
-                          child: Container(
-                            width: 74,
-                            height: 74,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: ready
-                                    ? BeadLensTheme.passGreen
-                                    : BeadLensTheme.arcAmber,
-                                width: 4,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton.filledTonal(
+                              tooltip: 'Upload from gallery',
+                              onPressed: _processingShot
+                                  ? null
+                                  : _pickFromGallery,
+                              icon: const Icon(Icons.photo_library_outlined),
+                            ),
+                            const SizedBox(width: 24),
+                            GestureDetector(
+                              onTap: _processingShot ? null : _capturePhoto,
+                              child: Container(
+                                width: 74,
+                                height: 74,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: ready
+                                        ? BeadLensTheme.passGreen
+                                        : BeadLensTheme.arcAmber,
+                                    width: 4,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: _processingShot
+                                      ? const CircularProgressIndicator(
+                                          color: Colors.white,
+                                        )
+                                      : Container(
+                                          width: 56,
+                                          height: 56,
+                                          decoration: const BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                ),
                               ),
                             ),
-                            child: Center(
-                              child: _processingShot
-                                  ? const CircularProgressIndicator(
-                                      color: Colors.white,
-                                    )
-                                  : Container(
-                                      width: 56,
-                                      height: 56,
-                                      decoration: const BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                            ),
-                          ),
+                            const SizedBox(width: 72),
+                          ],
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'TAP TO CAPTURE',
+                          'TAP TO CAPTURE · OR UPLOAD PHOTO',
                           style: BeadLensTheme.mono(
                             size: 11,
                             color: Colors.white70,
@@ -476,9 +536,15 @@ class _GuidedCaptureScreenState extends ConsumerState<GuidedCaptureScreen> {
 }
 
 class _PermissionExplainer extends StatelessWidget {
-  const _PermissionExplainer({required this.onContinue});
+  const _PermissionExplainer({
+    required this.onContinue,
+    required this.onPickFile,
+    required this.busy,
+  });
 
   final VoidCallback onContinue;
+  final VoidCallback onPickFile;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -523,8 +589,27 @@ class _PermissionExplainer extends StatelessWidget {
                       ),
                       const SizedBox(height: 20),
                       ElevatedButton(
-                        onPressed: onContinue,
+                        onPressed: busy ? null : onContinue,
                         child: const Text('Enable Camera & Start'),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : onPickFile,
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: Text(
+                          busy
+                              ? 'Loading Image...'
+                              : 'Upload Existing Weld Photo',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Uploading a saved photo skips live tilt/steadiness guidance.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: BeadLensTheme.textMuted,
+                        ),
                       ),
                     ],
                   ),
