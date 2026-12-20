@@ -27,7 +27,8 @@ class AnalysisOutcome {
 class DefectAnalyzer {
   DefectAnalyzer._();
 
-  static const String _defaultModelId = 'weld-seam-inspection/16';
+  static const String _defaultModelId =
+      'welding-defect-detection-cthpv-sxmzl/1';
 
   static Future<AnalysisOutcome> analyze(
     Session session, {
@@ -177,6 +178,9 @@ class DefectAnalyzer {
         normalized.contains('cold_lap') ||
         normalized == 'lof') {
       return DefectCategory.overlap;
+    }
+    if (normalized.contains('bad')) {
+      return DefectCategory.unclassified;
     }
     if (normalized.contains('good') || normalized.contains('no_defect')) {
       return DefectCategory.noVisibleDefect;
