@@ -1,0 +1,10 @@
+enum: DefectCategory
+values:
+  - crack
+  - surfacePorosity
+  - undercut
+  - spatter
+  - slagInclusion
+  - overlap
+  - noVisibleDefect
+  - unclassified

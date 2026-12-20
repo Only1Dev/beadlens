@@ -1,0 +1,4 @@
+enum: InspectionModality
+values:
+  - visualRgb
+  - radiographReference

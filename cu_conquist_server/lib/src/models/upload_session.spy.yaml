@@ -1,0 +1,4 @@
+class: UploadSession
+fields:
+  inspectionId: int
+  uploadDescription: String

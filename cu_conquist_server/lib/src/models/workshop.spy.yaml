@@ -1,0 +1,12 @@
+class: Workshop
+table: workshop
+fields:
+  name: String
+  joinCode: String
+  createdByAuthUserId: UuidValue
+  createdAt: DateTime, default=now
+
+indexes:
+  workshop_join_code_idx:
+    fields: joinCode
+    unique: true

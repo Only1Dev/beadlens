@@ -1,0 +1,8 @@
+class: WorkshopSummary
+fields:
+  totalCount: int
+  passCount: int
+  reviewCount: int
+  failCount: int
+  categoryCounts: Map<String, int>
+  recentInspections: List<InspectionDetail>

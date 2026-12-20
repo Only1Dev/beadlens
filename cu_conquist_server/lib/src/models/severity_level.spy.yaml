@@ -1,0 +1,6 @@
+enum: SeverityLevel
+values:
+  - none
+  - low
+  - medium
+  - high

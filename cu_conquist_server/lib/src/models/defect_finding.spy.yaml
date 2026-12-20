@@ -1,0 +1,19 @@
+class: DefectFinding
+table: defect_finding
+fields:
+  inspection: Inspection?, relation(onDelete=Cascade)
+  category: DefectCategory
+  severity: SeverityLevel
+  confidence: double?
+  boxX: double
+  boxY: double
+  boxWidth: double
+  boxHeight: double
+  source: String, default='inspector'
+  confirmed: bool, default=false
+  note: String?
+  createdAt: DateTime, default=now
+
+indexes:
+  defect_finding_inspection_idx:
+    fields: inspectionId

@@ -1,0 +1,6 @@
+class: InspectionDetail
+fields:
+  inspection: Inspection
+  findings: List<DefectFinding>
+  signedImageUrl: String?
+  inspectorName: String

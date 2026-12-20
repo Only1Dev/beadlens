@@ -1,0 +1,27 @@
+class: Inspection
+table: inspection
+fields:
+  workshop: Workshop?, relation(onDelete=Cascade)
+  inspector: InspectorProfile?, relation(onDelete=Cascade)
+  weldTag: String
+  material: String?
+  modality: InspectionModality, default=visualRgb
+  imagePath: String
+  imageWidth: int?
+  imageHeight: int?
+  tiltDegrees: double?
+  stabilityScore: double?
+  lightingScore: double?
+  overallSeverity: SeverityLevel, default=none
+  status: InspectionStatus, default=uploading
+  analysisSource: String, default='manual_review_fallback'
+  modelVersion: String?
+  notes: String?
+  createdAt: DateTime, default=now
+  reviewedAt: DateTime?
+
+indexes:
+  inspection_workshop_created_idx:
+    fields: workshopId, createdAt
+  inspection_workshop_status_idx:
+    fields: workshopId, status

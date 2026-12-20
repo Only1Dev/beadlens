@@ -1,0 +1,4 @@
+enum: InspectorRole
+values:
+  - inspector
+  - lead

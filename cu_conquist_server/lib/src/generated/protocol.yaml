@@ -1,0 +1,36 @@
+emailIdp:
+  - startOtpLogin:
+  - verifyOtpLoginCode:
+  - finishOtpLogin:
+  - finishOtpRegistration:
+  - login:
+  - startRegistration:
+  - verifyRegistrationCode:
+  - finishRegistration:
+  - startPasswordReset:
+  - verifyPasswordResetCode:
+  - finishPasswordReset:
+  - hasAccount:
+jwtRefresh:
+  - refreshAccessToken:
+defect:
+  - addManualFinding:
+  - updateFinding:
+  - deleteFinding:
+inspection:
+  - createUploadSession:
+  - completeUploadAndAnalyze:
+  - listInspections:
+  - getInspectionDetail:
+  - reviewInspection:
+  - deleteInspection:
+report:
+  - getWorkshopSummary:
+  - getReportPayload:
+workshop:
+  - getMyWorkspace:
+  - createWorkshop:
+  - joinWorkshop:
+  - updateDisplayName:
+greeting:
+  - hello:

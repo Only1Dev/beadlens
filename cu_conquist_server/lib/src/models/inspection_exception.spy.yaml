@@ -1,0 +1,4 @@
+exception: InspectionException
+fields:
+  message: String
+  code: String

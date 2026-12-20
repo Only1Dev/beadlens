@@ -1,0 +1,7 @@
+enum: InspectionStatus
+values:
+  - uploading
+  - analyzing
+  - needsReview
+  - pass
+  - fail

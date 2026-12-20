@@ -1,0 +1,6 @@
+class: ReportPayload
+fields:
+  inspectionId: int
+  weldTag: String
+  plainTextReport: String
+  generatedAt: DateTime

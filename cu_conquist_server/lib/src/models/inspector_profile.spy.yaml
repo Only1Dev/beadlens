@@ -1,0 +1,15 @@
+class: InspectorProfile
+table: inspector_profile
+fields:
+  authUser: module:serverpod_auth_core:AuthUser?, relation(onDelete=Cascade)
+  workshop: Workshop?, relation(onDelete=Cascade)
+  displayName: String
+  role: InspectorRole, default=inspector
+  createdAt: DateTime, default=now
+
+indexes:
+  inspector_auth_user_idx:
+    fields: authUserId
+    unique: true
+  inspector_workshop_idx:
+    fields: workshopId

@@ -1,0 +1,5 @@
+class: WorkshopContext
+fields:
+  profile: InspectorProfile
+  workshop: Workshop
+  members: List<InspectorProfile>
