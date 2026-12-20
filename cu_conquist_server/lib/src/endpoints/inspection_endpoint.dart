@@ -9,6 +9,19 @@ class InspectionEndpoint extends Endpoint {
   @override
   bool get requireLogin => true;
 
+  static String workshopChannel(int workshopId) => 'workshop_$workshopId';
+
+  /// Streams live inspection change events for the caller's workshop.
+  Stream<WorkshopEvent> watchWorkshopUpdates(Session session) async* {
+    final profile = await requireInspectorProfile(session);
+    final stream = session.messages.createStream<WorkshopEvent>(
+      workshopChannel(profile.workshopId),
+    );
+    await for (final event in stream) {
+      yield event;
+    }
+  }
+
   /// Step 1 of signed upload: creates an [Inspection] row and returns a
   /// server-derived private storage upload description.
   Future<UploadSession> createUploadSession(
@@ -133,7 +146,16 @@ class InspectionEndpoint extends Endpoint {
       ),
     );
 
-    return _hydrateDetail(session, updated, findingsOverride: savedFindings);
+    final detail = await _hydrateDetail(
+      session,
+      updated,
+      findingsOverride: savedFindings,
+    );
+    await session.messages.postMessage(
+      workshopChannel(profile.workshopId),
+      WorkshopEvent(inspectionId: inspectionId, eventType: 'created'),
+    );
+    return detail;
   }
 
   /// Lists inspections belonging to the caller's workshop, newest first.
@@ -215,6 +237,10 @@ class InspectionEndpoint extends Endpoint {
         reviewedAt: DateTime.now().toUtc(),
       ),
     );
+    await session.messages.postMessage(
+      workshopChannel(profile.workshopId),
+      WorkshopEvent(inspectionId: inspectionId, eventType: 'reviewed'),
+    );
     return _hydrateDetail(session, updated);
   }
 
@@ -245,6 +271,10 @@ class InspectionEndpoint extends Endpoint {
     }
 
     await Inspection.db.deleteRow(session, inspection);
+    await session.messages.postMessage(
+      workshopChannel(profile.workshopId),
+      WorkshopEvent(inspectionId: inspectionId, eventType: 'deleted'),
+    );
   }
 
   Future<Inspection> _requireOwnedInspection(

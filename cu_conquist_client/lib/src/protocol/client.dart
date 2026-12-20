@@ -29,6 +29,8 @@ import 'package:cu_conquist_client/src/protocol/upload_session.dart'
     as _i0q17w3r;
 import 'package:cu_conquist_client/src/protocol/workshop_context.dart'
     as _ifkmlfc4;
+import 'package:cu_conquist_client/src/protocol/workshop_event.dart'
+    as _ifxrk8yi;
 import 'package:cu_conquist_client/src/protocol/workshop_summary.dart'
     as _i6yqplun;
 import 'package:http/http.dart' as _i85jenna;
@@ -438,6 +440,18 @@ class EndpointInspection extends _isc.EndpointRef {
 
   @override
   String get name => 'inspection';
+
+  /// Streams live inspection change events for the caller's workshop.
+  _ida.Stream<_ifxrk8yi.WorkshopEvent> watchWorkshopUpdates() =>
+      caller.callStreamingServerEndpoint<
+        _ida.Stream<_ifxrk8yi.WorkshopEvent>,
+        _ifxrk8yi.WorkshopEvent
+      >(
+        'inspection',
+        'watchWorkshopUpdates',
+        {},
+        {},
+      );
 
   /// Step 1 of signed upload: creates an [Inspection] row and returns a
   /// server-derived private storage upload description.

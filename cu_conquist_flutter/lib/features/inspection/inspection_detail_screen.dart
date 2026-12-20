@@ -232,6 +232,8 @@ class _InspectionDetailScreenState
           BoundingBoxOverlay(
             imageUrl: _detail.signedImageUrl,
             findings: _detail.findings,
+            imageWidth: ins.imageWidth,
+            imageHeight: ins.imageHeight,
             pinMode: _pinMode,
             selectedFindingId: _selectedFindingId,
             onTapNormalized: _pinDefectAt,

@@ -6,9 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
 import '../../providers/inspection_provider.dart';
 import '../../widgets/status_badges.dart';
+import '../inspection/compare_inspections_screen.dart';
 
-/// Shared workshop inspection feed with KPI header and status filters.
-class LedgerScreen extends ConsumerWidget {
+/// Shared workshop inspection feed with KPI header, search, and status filters.
+class LedgerScreen extends ConsumerStatefulWidget {
   const LedgerScreen({
     super.key,
     required this.workshop,
@@ -21,19 +22,27 @@ class LedgerScreen extends ConsumerWidget {
   final void Function(InspectionDetail detail) onOpenDetail;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LedgerScreen> createState() => _LedgerScreenState();
+}
+
+class _LedgerScreenState extends ConsumerState<LedgerScreen> {
+  String _searchQuery = '';
+
+  @override
+  Widget build(BuildContext context) {
     final activeFilter = ref.watch(statusFilterProvider);
     final inspectionsAsync = ref.watch(inspectionsProvider);
     final summaryAsync = ref.watch(workshopSummaryProvider);
+    final loadedList = inspectionsAsync.value ?? const <InspectionDetail>[];
 
     return Scaffold(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(workshop.workshop.name.toUpperCase()),
+            Text(widget.workshop.workshop.name.toUpperCase()),
             Text(
-              'JOIN CODE ${workshop.workshop.joinCode} · ${workshop.profile.displayName}',
+              'JOIN CODE ${widget.workshop.workshop.joinCode} · ${widget.workshop.profile.displayName}',
               style: BeadLensTheme.mono(
                 size: 11,
                 color: BeadLensTheme.textMuted,
@@ -42,6 +51,19 @@ class LedgerScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          if (loadedList.length >= 2)
+            IconButton(
+              tooltip: 'Compare before & after',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        CompareInspectionsScreen(inspections: loadedList),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.compare_rounded),
+            ),
           IconButton(
             tooltip: 'Refresh ledger',
             onPressed: () {
@@ -70,7 +92,16 @@ class LedgerScreen extends ConsumerWidget {
               error: (_, _) => const SizedBox.shrink(),
               data: (summary) => _KpiStrip(summary: summary),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
+            TextField(
+              onChanged: (v) => setState(() => _searchQuery = v.trim()),
+              decoration: const InputDecoration(
+                hintText: 'Search by Weld Tag or Material...',
+                prefixIcon: Icon(Icons.search_rounded, size: 20),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 12),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -141,7 +172,16 @@ class LedgerScreen extends ConsumerWidget {
                 ),
               ),
               data: (items) {
-                if (items.isEmpty) {
+                final query = _searchQuery.toLowerCase();
+                final filtered = query.isEmpty
+                    ? items
+                    : items.where((d) {
+                        final tag = d.inspection.weldTag.toLowerCase();
+                        final mat = (d.inspection.material ?? '').toLowerCase();
+                        return tag.contains(query) || mat.contains(query);
+                      }).toList();
+
+                if (filtered.isEmpty) {
                   return Card(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -153,28 +193,36 @@ class LedgerScreen extends ConsumerWidget {
                             color: BeadLensTheme.arcAmber,
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            'No weld inspections yet',
-                            style: TextStyle(
+                          Text(
+                            items.isEmpty
+                                ? 'No weld inspections yet'
+                                : 'No matching welds',
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 6),
-                          const Text(
-                            'Use the guided camera to inspect your first weld bead and sync it to this workshop ledger.',
+                          Text(
+                            items.isEmpty
+                                ? 'Use the guided camera or photo upload to inspect your first weld bead.'
+                                : 'Try clearing the search filter.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: BeadLensTheme.textMuted,
                               fontSize: 13,
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: onStartCapture,
-                            icon: const Icon(Icons.center_focus_strong_rounded),
-                            label: const Text('Inspect First Weld'),
-                          ),
+                          if (items.isEmpty) ...[
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: widget.onStartCapture,
+                              icon: const Icon(
+                                Icons.center_focus_strong_rounded,
+                              ),
+                              label: const Text('Inspect First Weld'),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -183,10 +231,10 @@ class LedgerScreen extends ConsumerWidget {
 
                 return Column(
                   children: [
-                    for (final detail in items) ...[
+                    for (final detail in filtered) ...[
                       _InspectionCard(
                         detail: detail,
-                        onTap: () => onOpenDetail(detail),
+                        onTap: () => widget.onOpenDetail(detail),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -333,7 +381,7 @@ class _InspectionCard extends StatelessWidget {
     final ins = detail.inspection;
     final tiltText = ins.tiltDegrees != null
         ? '${ins.tiltDegrees!.toStringAsFixed(0)}° tilt'
-        : 'RGB capture';
+        : 'RGB upload';
 
     return Card(
       clipBehavior: Clip.antiAlias,

@@ -31,6 +31,8 @@ import 'package:cu_conquist_server/src/generated/upload_session.dart'
     as _ialbazsq;
 import 'package:cu_conquist_server/src/generated/workshop_context.dart'
     as _ijzm06bm;
+import 'package:cu_conquist_server/src/generated/workshop_event.dart'
+    as _ikvyj5pz;
 import 'package:cu_conquist_server/src/generated/workshop_summary.dart'
     as _iaclards;
 import 'package:serverpod/serverpod.dart' as _is;
@@ -814,6 +816,38 @@ class _InspectionEndpoint {
   final _is.EndpointDispatch _endpointDispatch;
 
   final _is.SerializationManager _serializationManager;
+
+  _ida.Stream<_ikvyj5pz.WorkshopEvent> watchWorkshopUpdates(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) {
+    var _localTestStreamManager =
+        _ist.TestStreamManager<_ikvyj5pz.WorkshopEvent>();
+    _ist.callStreamFunctionAndHandleExceptions(
+      () async {
+        var _localUniqueSession =
+            (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+              endpoint: 'inspection',
+              method: 'watchWorkshopUpdates',
+            );
+        var _localCallContext = await _endpointDispatch
+            .getMethodStreamCallContext(
+              createSessionCallback: (_) => _localUniqueSession,
+              endpointPath: 'inspection',
+              methodName: 'watchWorkshopUpdates',
+              arguments: {},
+              requestedInputStreams: [],
+              serializationManager: _serializationManager,
+            );
+        await _localTestStreamManager.callStreamMethod(
+          _localCallContext,
+          _localUniqueSession,
+          {},
+        );
+      },
+      _localTestStreamManager.outputStreamController,
+    );
+    return _localTestStreamManager.outputStreamController.stream;
+  }
 
   _ida.Future<_ialbazsq.UploadSession> createUploadSession(
     _ist.TestSessionBuilder sessionBuilder,

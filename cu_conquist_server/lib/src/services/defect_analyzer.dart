@@ -203,8 +203,11 @@ class DefectAnalyzer {
             ? SeverityLevel.high
             : SeverityLevel.medium;
       case DefectCategory.spatter:
-      case DefectCategory.unclassified:
         return SeverityLevel.low;
+      case DefectCategory.unclassified:
+        return (confidence != null && confidence >= 0.70)
+            ? SeverityLevel.medium
+            : SeverityLevel.low;
       case DefectCategory.noVisibleDefect:
         return SeverityLevel.none;
     }

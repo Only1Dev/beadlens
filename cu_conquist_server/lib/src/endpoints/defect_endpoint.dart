@@ -135,5 +135,9 @@ class DefectEndpoint extends Endpoint {
       session,
       inspection.copyWith(overallSeverity: severity),
     );
+    await session.messages.postMessage(
+      'workshop_${inspection.workshopId}',
+      WorkshopEvent(inspectionId: inspection.id!, eventType: 'finding_changed'),
+    );
   }
 }

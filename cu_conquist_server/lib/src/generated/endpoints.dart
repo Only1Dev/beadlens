@@ -698,6 +698,19 @@ class Endpoints extends _is.EndpointDispatch {
                         params['inspectionId'],
                       ),
         ),
+        'watchWorkshopUpdates': _is.MethodStreamConnector(
+          name: 'watchWorkshopUpdates',
+          params: {},
+          streamParams: {},
+          returnType: _is.MethodStreamReturnType.streamType,
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+                Map<String, Stream> streamParams,
+              ) => (endpoints['inspection'] as _iezvkxu9.InspectionEndpoint)
+                  .watchWorkshopUpdates(session),
+        ),
       },
     );
     connectors['report'] = _is.EndpointConnector(

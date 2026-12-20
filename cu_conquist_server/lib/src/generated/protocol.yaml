@@ -18,6 +18,7 @@ defect:
   - updateFinding:
   - deleteFinding:
 inspection:
+  - watchWorkshopUpdates:
   - createUploadSession:
   - completeUploadAndAnalyze:
   - listInspections:

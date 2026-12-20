@@ -34,6 +34,7 @@ import 'severity_level.dart' as _ifqynyy2;
 import 'upload_session.dart' as _i2fd4g4n;
 import 'workshop.dart' as _if1e96m2;
 import 'workshop_context.dart' as _i0azyntu;
+import 'workshop_event.dart' as _ixzgb16a;
 import 'workshop_summary.dart' as _ik0pqiw0;
 export 'defect_category.dart';
 export 'defect_finding.dart';
@@ -50,6 +51,7 @@ export 'severity_level.dart';
 export 'upload_session.dart';
 export 'workshop.dart';
 export 'workshop_context.dart';
+export 'workshop_event.dart';
 export 'workshop_summary.dart';
 
 class Protocol extends _is.DatabaseSerializationManager
@@ -80,6 +82,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i2fd4g4n.UploadSession>,
           _is.getType<_if1e96m2.Workshop>,
           _is.getType<_i0azyntu.WorkshopContext>,
+          _is.getType<_ixzgb16a.WorkshopEvent>,
           _is.getType<_ik0pqiw0.WorkshopSummary>,
           _is.getType<_ipbnnhsr.DefectCategory?>,
           _is.getType<_ina6hd2e.DefectFinding?>,
@@ -96,6 +99,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i2fd4g4n.UploadSession?>,
           _is.getType<_if1e96m2.Workshop?>,
           _is.getType<_i0azyntu.WorkshopContext?>,
+          _is.getType<_ixzgb16a.WorkshopEvent?>,
           _is.getType<_ik0pqiw0.WorkshopSummary?>,
           _is.getType<List<_ina6hd2e.DefectFinding>>,
           _is.getType<List<_ihuy7w29.InspectorProfile>>,
@@ -124,6 +128,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'UploadSession',
           'Workshop',
           'WorkshopContext',
+          'WorkshopEvent',
           'WorkshopSummary',
         ],
       );
@@ -667,6 +672,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _i0azyntu.WorkshopContext) {
       return _i0azyntu.WorkshopContext.fromJson(data) as T;
     }
+    if (t == _ixzgb16a.WorkshopEvent) {
+      return _ixzgb16a.WorkshopEvent.fromJson(data) as T;
+    }
     if (t == _ik0pqiw0.WorkshopSummary) {
       return _ik0pqiw0.WorkshopSummary.fromJson(data) as T;
     }
@@ -727,6 +735,10 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_i0azyntu.WorkshopContext?>()) {
       return (data != null ? _i0azyntu.WorkshopContext.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ixzgb16a.WorkshopEvent?>()) {
+      return (data != null ? _ixzgb16a.WorkshopEvent.fromJson(data) : null)
           as T;
     }
     if (t == _is.getType<_ik0pqiw0.WorkshopSummary?>()) {
@@ -793,6 +805,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _i2fd4g4n.UploadSession => 'UploadSession',
       _if1e96m2.Workshop => 'Workshop',
       _i0azyntu.WorkshopContext => 'WorkshopContext',
+      _ixzgb16a.WorkshopEvent => 'WorkshopEvent',
       _ik0pqiw0.WorkshopSummary => 'WorkshopSummary',
       _ => null,
     };
@@ -838,6 +851,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'Workshop';
       case _i0azyntu.WorkshopContext():
         return 'WorkshopContext';
+      case _ixzgb16a.WorkshopEvent():
+        return 'WorkshopEvent';
       case _ik0pqiw0.WorkshopSummary():
         return 'WorkshopSummary';
     }
@@ -910,6 +925,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'WorkshopContext') {
       return deserialize<_i0azyntu.WorkshopContext>(data['data']);
+    }
+    if (dataClassName == 'WorkshopEvent') {
+      return deserialize<_ixzgb16a.WorkshopEvent>(data['data']);
     }
     if (dataClassName == 'WorkshopSummary') {
       return deserialize<_ik0pqiw0.WorkshopSummary>(data['data']);

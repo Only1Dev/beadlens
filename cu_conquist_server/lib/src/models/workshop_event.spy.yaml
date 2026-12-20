@@ -1,0 +1,4 @@
+class: WorkshopEvent
+fields:
+  inspectionId: int
+  eventType: String
