@@ -182,7 +182,10 @@ class DefectAnalyzer {
     if (normalized.contains('bad')) {
       return DefectCategory.unclassified;
     }
-    if (normalized.contains('good') || normalized.contains('no_defect')) {
+    if (normalized.contains('good') ||
+        normalized.contains('no_defect') ||
+        normalized == 'welding_line' ||
+        normalized == 'welding') {
       return DefectCategory.noVisibleDefect;
     }
     return DefectCategory.unclassified;
