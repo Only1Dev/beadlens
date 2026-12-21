@@ -13,24 +13,28 @@ class AnalysisOutcome {
     required this.source,
     required this.modelVersion,
     required this.findings,
+    this.triageNote,
   });
 
   final String source;
   final String? modelVersion;
   final List<DefectFinding> findings;
+  final String? triageNote;
 }
 
-/// Pluggable surface-defect analyzer.
+/// 2-stage hybrid surface-defect analyzer:
+/// 1) Spatial detector via Roboflow (`roboflowApiKey`, `roboflowModelId`) with
+///    2nd-pass center macro crop for wide-angle shots.
+/// 2) Multimodal verification & triage via Gemini (`geminiApiKey`, `geminiModel`),
+///    identifying specific surface flaws and writing an inspector summary.
 ///
-/// Uses a hosted Roboflow surface-weld model when `roboflowApiKey` is set in
-/// Serverpod secrets (`config/passwords.yaml` or Serverpod Cloud secrets).
-/// When full-frame inference returns no detections, runs a 2nd-pass center
-/// macro crop so wide-angle phone shots still screen the weld bead.
+/// Falls back cleanly to `manual_review_fallback` if neither key is set.
 class DefectAnalyzer {
   DefectAnalyzer._();
 
   static const String _defaultModelId =
       'welding-defect-detection-cthpv-sxmzl/1';
+  static const String _defaultGeminiModel = 'gemini-3.8-flash';
 
   static Future<AnalysisOutcome> analyze(
     Session session, {
@@ -39,8 +43,12 @@ class DefectAnalyzer {
     required int imageWidth,
     required int imageHeight,
   }) async {
-    final apiKey = session.passwords['roboflowApiKey']?.trim();
-    if (apiKey == null || apiKey.isEmpty) {
+    final rfKey = session.passwords['roboflowApiKey']?.trim();
+    final geminiKey = session.passwords['geminiApiKey']?.trim();
+    final hasRoboflow = rfKey != null && rfKey.isNotEmpty;
+    final hasGemini = geminiKey != null && geminiKey.isNotEmpty;
+
+    if (!hasRoboflow && !hasGemini) {
       return AnalysisOutcome(
         source: 'manual_review_fallback',
         modelVersion: null,
@@ -52,6 +60,10 @@ class DefectAnalyzer {
         session.passwords['roboflowModelId']?.trim().isNotEmpty == true
         ? session.passwords['roboflowModelId']!.trim()
         : _defaultModelId;
+    final geminiModel =
+        session.passwords['geminiModel']?.trim().isNotEmpty == true
+        ? session.passwords['geminiModel']!.trim()
+        : _defaultGeminiModel;
 
     try {
       final byteData = await session.storage.retrieveFile(
@@ -64,81 +76,81 @@ class DefectAnalyzer {
         byteData.lengthInBytes,
       );
 
-      // Pass 1: full image.
-      final pass1 = await _runRoboflowPass(
-        session,
-        inspectionId: inspectionId,
-        bytes: bytes,
-        modelId: modelId,
-        apiKey: apiKey,
-        fallbackWidth: imageWidth,
-        fallbackHeight: imageHeight,
-      );
+      var stage1Findings = <DefectFinding>[];
+      var roboflowOk = false;
 
-      if (pass1 == null) {
-        return AnalysisOutcome(
-          source: 'manual_review_fallback',
-          modelVersion: null,
-          findings: const [],
-        );
-      }
-
-      if (pass1.isNotEmpty) {
-        return AnalysisOutcome(
-          source: 'roboflow_hosted',
-          modelVersion: modelId,
-          findings: pass1,
-        );
-      }
-
-      // Pass 2: center 55% macro crop for wide-angle phone captures.
-      final decoded = img.decodeImage(bytes);
-      if (decoded != null && decoded.width >= 100 && decoded.height >= 100) {
-        const cropFrac = 0.55;
-        const offsetFrac = (1.0 - cropFrac) / 2.0;
-        final cropX = (decoded.width * offsetFrac).round();
-        final cropY = (decoded.height * offsetFrac).round();
-        final cropW = (decoded.width * cropFrac).round();
-        final cropH = (decoded.height * cropFrac).round();
-
-        final cropped = img.copyCrop(
-          decoded,
-          x: cropX,
-          y: cropY,
-          width: cropW,
-          height: cropH,
-        );
-        final croppedBytes = Uint8List.fromList(
-          img.encodeJpg(cropped, quality: 85),
-        );
-
-        final pass2 = await _runRoboflowPass(
+      if (hasRoboflow) {
+        final pass1 = await _runRoboflowPass(
           session,
           inspectionId: inspectionId,
-          bytes: croppedBytes,
+          bytes: bytes,
           modelId: modelId,
-          apiKey: apiKey,
-          fallbackWidth: cropW,
-          fallbackHeight: cropH,
-          offsetX: offsetFrac,
-          offsetY: offsetFrac,
-          scaleX: cropFrac,
-          scaleY: cropFrac,
-          cropNoteSuffix: ' (center macro crop)',
+          apiKey: rfKey,
+          fallbackWidth: imageWidth,
+          fallbackHeight: imageHeight,
         );
 
-        if (pass2 != null && pass2.isNotEmpty) {
+        if (pass1 != null) {
+          roboflowOk = true;
+          if (pass1.isNotEmpty) {
+            stage1Findings = pass1;
+          } else {
+            // Pass 2: center 55% macro crop for wide-angle phone captures.
+            final macro = await _runCenterMacroCrop(
+              session,
+              inspectionId: inspectionId,
+              bytes: bytes,
+              modelId: modelId,
+              apiKey: rfKey,
+            );
+            if (macro != null && macro.isNotEmpty) {
+              stage1Findings = macro;
+            }
+          }
+        }
+      }
+
+      if (hasGemini) {
+        final geminiResult = await _runGeminiTriage(
+          session,
+          inspectionId: inspectionId,
+          bytes: bytes,
+          geminiKey: geminiKey,
+          geminiModel: geminiModel,
+          stage1Findings: stage1Findings,
+        );
+
+        if (geminiResult != null) {
+          final combined = <DefectFinding>[...stage1Findings];
+          final hasOnlyGeneric =
+              stage1Findings.isEmpty ||
+              stage1Findings.every(
+                (f) => f.category == DefectCategory.unclassified,
+              );
+          if (hasOnlyGeneric) {
+            combined.addAll(geminiResult.findings);
+          }
+
           return AnalysisOutcome(
-            source: 'roboflow_hosted',
-            modelVersion: modelId,
-            findings: pass2,
+            source: roboflowOk ? 'hybrid_roboflow_gemini' : 'gemini_vision',
+            modelVersion: roboflowOk ? '$modelId + $geminiModel' : geminiModel,
+            findings: combined,
+            triageNote: geminiResult.summary,
           );
         }
       }
 
+      if (roboflowOk) {
+        return AnalysisOutcome(
+          source: 'roboflow_hosted',
+          modelVersion: modelId,
+          findings: stage1Findings,
+        );
+      }
+
       return AnalysisOutcome(
-        source: 'roboflow_hosted',
-        modelVersion: modelId,
+        source: 'manual_review_fallback',
+        modelVersion: null,
         findings: const [],
       );
     } catch (e, st) {
@@ -153,6 +165,52 @@ class DefectAnalyzer {
         findings: const [],
       );
     }
+  }
+
+  static Future<List<DefectFinding>?> _runCenterMacroCrop(
+    Session session, {
+    required int inspectionId,
+    required Uint8List bytes,
+    required String modelId,
+    required String apiKey,
+  }) async {
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null || decoded.width < 100 || decoded.height < 100) {
+      return null;
+    }
+
+    const cropFrac = 0.55;
+    const offsetFrac = (1.0 - cropFrac) / 2.0;
+    final cropX = (decoded.width * offsetFrac).round();
+    final cropY = (decoded.height * offsetFrac).round();
+    final cropW = (decoded.width * cropFrac).round();
+    final cropH = (decoded.height * cropFrac).round();
+
+    final cropped = img.copyCrop(
+      decoded,
+      x: cropX,
+      y: cropY,
+      width: cropW,
+      height: cropH,
+    );
+    final croppedBytes = Uint8List.fromList(
+      img.encodeJpg(cropped, quality: 85),
+    );
+
+    return _runRoboflowPass(
+      session,
+      inspectionId: inspectionId,
+      bytes: croppedBytes,
+      modelId: modelId,
+      apiKey: apiKey,
+      fallbackWidth: cropW,
+      fallbackHeight: cropH,
+      offsetX: offsetFrac,
+      offsetY: offsetFrac,
+      scaleX: cropFrac,
+      scaleY: cropFrac,
+      cropNoteSuffix: ' (center macro crop)',
+    );
   }
 
   static Future<List<DefectFinding>?> _runRoboflowPass(
@@ -246,6 +304,162 @@ class DefectAnalyzer {
     return findings;
   }
 
+  static Future<_GeminiTriageResult?> _runGeminiTriage(
+    Session session, {
+    required int inspectionId,
+    required Uint8List bytes,
+    required String geminiKey,
+    required String geminiModel,
+    required List<DefectFinding> stage1Findings,
+  }) async {
+    try {
+      final stage1Summary = stage1Findings.isEmpty
+          ? 'Stage-1 object detector returned 0 detections.'
+          : 'Stage-1 detector found ${stage1Findings.length} region(s): '
+                '${stage1Findings.map((f) => f.note ?? f.category.name).join(', ')}.';
+
+      final prompt =
+          '''
+You are assisting a welding visual-inspection tool (RGB surface screening only).
+$stage1Summary
+
+Inspect ONLY visible surface features of the weld bead in this RGB photo.
+Do NOT claim internal/subsurface defects (like lack of penetration or internal porosity).
+Return strict JSON with this exact schema:
+{
+  "summary": "1-2 concise sentences describing visible weld surface condition and rework advice if needed.",
+  "findings": [
+    {
+      "category": "crack|surfacePorosity|undercut|spatter|slagInclusion|overlap",
+      "severity": "low|medium|high",
+      "box_2d": [ymin, xmin, ymax, xmax],
+      "note": "short reason"
+    }
+  ]
+}
+Rules:
+- box_2d coordinates must be integers 0..1000 normalized to the image.
+- If the weld looks visually clean on the surface, return "findings": [].
+- Return at most 5 clearest surface defects.
+''';
+
+      final uri = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/$geminiModel:generateContent',
+      );
+      final body = jsonEncode({
+        'contents': [
+          {
+            'parts': [
+              {'text': prompt},
+              {
+                'inlineData': {
+                  'mimeType': 'image/jpeg',
+                  'data': base64Encode(bytes),
+                },
+              },
+            ],
+          },
+        ],
+        'generationConfig': {
+          'temperature': 0.1,
+          'responseMimeType': 'application/json',
+        },
+      });
+
+      final response = await http
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': geminiKey,
+            },
+            body: body,
+          )
+          .timeout(const Duration(seconds: 20));
+
+      if (response.statusCode != 200) {
+        session.log(
+          'Gemini triage HTTP ${response.statusCode}: ${response.body}',
+          level: LogLevel.warning,
+        );
+        return null;
+      }
+
+      final payload = jsonDecode(response.body) as Map<String, dynamic>;
+      final candidates = payload['candidates'] as List<dynamic>?;
+      final first = candidates?.firstOrNull as Map<String, dynamic>?;
+      final content = first?['content'] as Map<String, dynamic>?;
+      final parts = content?['parts'] as List<dynamic>?;
+      final text =
+          (parts?.firstOrNull as Map<String, dynamic>?)?['text'] as String?;
+      if (text == null || text.trim().isEmpty) return null;
+
+      final parsed = jsonDecode(text) as Map<String, dynamic>;
+      final summary = (parsed['summary'] as String?)?.trim();
+      final rawList = (parsed['findings'] as List<dynamic>?) ?? const [];
+
+      final findings = <DefectFinding>[];
+      for (final item in rawList.take(5)) {
+        if (item is! Map<String, dynamic>) continue;
+        final catStr = (item['category'] as String?) ?? 'unclassified';
+        final category = _mapCategory(catStr);
+        if (category == DefectCategory.noVisibleDefect) continue;
+
+        final sevStr = ((item['severity'] as String?) ?? 'medium')
+            .toLowerCase();
+        final severity = switch (sevStr) {
+          'high' => SeverityLevel.high,
+          'low' => SeverityLevel.low,
+          _ => SeverityLevel.medium,
+        };
+
+        final box = item['box_2d'] as List<dynamic>?;
+        if (box == null || box.length != 4) continue;
+        final ymin = ((box[0] as num).toDouble() / 1000.0).clamp(0.0, 0.96);
+        final xmin = ((box[1] as num).toDouble() / 1000.0).clamp(0.0, 0.96);
+        final ymax = ((box[2] as num).toDouble() / 1000.0).clamp(
+          ymin + 0.04,
+          1.0,
+        );
+        final xmax = ((box[3] as num).toDouble() / 1000.0).clamp(
+          xmin + 0.04,
+          1.0,
+        );
+
+        final note = (item['note'] as String?)?.trim();
+        findings.add(
+          DefectFinding(
+            inspectionId: inspectionId,
+            category: category,
+            severity: severity,
+            confidence: null,
+            boxX: xmin,
+            boxY: ymin,
+            boxWidth: xmax - xmin,
+            boxHeight: ymax - ymin,
+            source: 'gemini_vision',
+            confirmed: false,
+            note: note?.isNotEmpty == true ? note : 'Gemini surface triage',
+          ),
+        );
+      }
+
+      return _GeminiTriageResult(
+        summary: summary?.isNotEmpty == true
+            ? 'AI Triage (Gemini): $summary'
+            : null,
+        findings: findings,
+      );
+    } catch (e, st) {
+      session.log(
+        'Gemini triage skipped: $e',
+        level: LogLevel.warning,
+        stackTrace: st,
+      );
+      return null;
+    }
+  }
+
   static DefectCategory _mapCategory(String raw) {
     final normalized = raw.trim().toLowerCase().replaceAll(' ', '_');
     if (normalized.contains('crack') || normalized == 'sc') {
@@ -319,4 +533,11 @@ class DefectAnalyzer {
     }
     return highest;
   }
+}
+
+class _GeminiTriageResult {
+  _GeminiTriageResult({required this.summary, required this.findings});
+
+  final String? summary;
+  final List<DefectFinding> findings;
 }

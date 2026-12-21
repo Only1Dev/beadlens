@@ -143,6 +143,7 @@ class InspectionEndpoint extends Endpoint {
         status: InspectionStatus.needsReview,
         analysisSource: outcome.source,
         modelVersion: outcome.modelVersion,
+        notes: outcome.triageNote ?? inspection.notes,
       ),
     );
 
