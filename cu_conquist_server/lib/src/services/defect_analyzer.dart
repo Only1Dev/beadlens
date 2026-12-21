@@ -34,7 +34,7 @@ class DefectAnalyzer {
 
   static const String _defaultModelId =
       'welding-defect-detection-cthpv-sxmzl/1';
-  static const String _defaultGeminiModel = 'gemini-3.8-flash';
+  static const String _defaultGeminiModel = 'gemini-3-flash-preview';
 
   static Future<AnalysisOutcome> analyze(
     Session session, {
