@@ -22,7 +22,7 @@ class BeadLensApp extends StatelessWidget {
     return MaterialApp(
       title: 'BeadLens',
       debugShowCheckedModeBanner: false,
-      theme: BeadLensTheme.dark(),
+      theme: BeadLensTheme.light(),
       home: WorkshopGateScreen(
         authenticatedBuilder: (_, workshop) => MainShell(workshop: workshop),
       ),

@@ -105,7 +105,7 @@ class SummaryTeamScreen extends ConsumerWidget {
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: BeadLensTheme.arcAmber,
-                                foregroundColor: const Color(0xFF111418),
+                                foregroundColor: Colors.white,
                               ),
                               onPressed: () => Navigator.of(ctx).pop(true),
                               child: const Text('Leave'),

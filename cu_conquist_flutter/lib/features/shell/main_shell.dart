@@ -102,7 +102,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openCapture,
         backgroundColor: BeadLensTheme.arcAmber,
-        foregroundColor: const Color(0xFF111418),
+        foregroundColor: Colors.white,
         icon: const Icon(Icons.center_focus_strong_rounded),
         label: const Text(
           'INSPECT',
@@ -113,7 +113,8 @@ class _MainShellState extends ConsumerState<MainShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         backgroundColor: BeadLensTheme.surface,
-        indicatorColor: BeadLensTheme.arcAmber.withValues(alpha: 0.18),
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: BeadLensTheme.arcAmber.withValues(alpha: 0.14),
         onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
         destinations: const [
           NavigationDestination(

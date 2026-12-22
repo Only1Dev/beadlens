@@ -295,9 +295,9 @@ class DefectAnalyzer {
           boxY: normY,
           boxWidth: normW,
           boxHeight: normH,
-          source: 'model',
+          source: 'scan',
           confirmed: false,
-          note: 'Model label: $rawClass$cropNoteSuffix',
+          note: 'Detected: $rawClass$cropNoteSuffix',
         ),
       );
     }
@@ -438,16 +438,16 @@ Rules:
             boxY: ymin,
             boxWidth: xmax - xmin,
             boxHeight: ymax - ymin,
-            source: 'gemini_vision',
+            source: 'scan',
             confirmed: false,
-            note: note?.isNotEmpty == true ? note : 'Gemini surface triage',
+            note: note?.isNotEmpty == true ? note : 'Surface scan observation',
           ),
         );
       }
 
       return _GeminiTriageResult(
         summary: summary?.isNotEmpty == true
-            ? 'AI Triage (Gemini): $summary'
+            ? 'Surface Assessment: $summary'
             : null,
         findings: findings,
       );

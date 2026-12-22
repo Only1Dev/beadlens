@@ -140,7 +140,7 @@ class BoundingBoxOverlay extends StatelessWidget {
                                         style: BeadLensTheme.mono(
                                           size: 9,
                                           weight: FontWeight.w700,
-                                          color: Colors.black,
+                                          color: Colors.white,
                                         ),
                                       ),
                                     ),

@@ -227,12 +227,9 @@ class ReportEndpoint extends Endpoint {
 
   static String _describeAnalysisMode(Inspection ins) {
     return switch (ins.analysisSource) {
-      'hybrid_roboflow_gemini' =>
-        'hybrid spatial detection + Gemini surface triage (${ins.modelVersion ?? 'AI'})',
-      'roboflow_hosted' =>
-        'automated spatial detection (${ins.modelVersion ?? 'Roboflow'})',
-      'gemini_vision' =>
-        'Gemini surface vision triage (${ins.modelVersion ?? 'Gemini'})',
+      'hybrid_roboflow_gemini' ||
+      'roboflow_hosted' ||
+      'gemini_vision' => 'BeadLens automated surface screening',
       _ => 'manual inspector visual annotation',
     };
   }

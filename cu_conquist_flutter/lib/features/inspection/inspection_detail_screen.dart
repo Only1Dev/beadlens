@@ -256,6 +256,9 @@ class _InspectionDetailScreenState
     if (notes == null) return null;
     final trimmed = notes.trim();
     if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('Surface Assessment:')) {
+      return trimmed.replaceFirst('Surface Assessment:', '').trim();
+    }
     if (trimmed.startsWith('AI Triage (Gemini):')) {
       return trimmed.replaceFirst('AI Triage (Gemini):', '').trim();
     }
@@ -356,8 +359,8 @@ class _InspectionDetailScreenState
                 Expanded(
                   child: Text(
                     isManualFallback
-                        ? 'Manual Review Mode — automated model not connected. Use "Pin Defect" to annotate visible surface flaws.'
-                        : 'Screened via ${ins.modelVersion ?? ins.analysisSource}. Confirm or adjust findings below.',
+                        ? 'Visual Review Mode — tap "Pin Defect" to annotate visible surface flaws.'
+                        : 'Automated surface screening complete. Confirm or adjust findings below.',
                     style: const TextStyle(
                       fontSize: 12,
                       color: BeadLensTheme.textPrimary,
@@ -384,13 +387,13 @@ class _InspectionDetailScreenState
                   Row(
                     children: [
                       const Icon(
-                        Icons.psychology_alt_outlined,
+                        Icons.fact_check_outlined,
                         size: 16,
                         color: BeadLensTheme.infoBlue,
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'AI SURFACE TRIAGE',
+                        'SURFACE ASSESSMENT',
                         style: BeadLensTheme.mono(
                           size: 11,
                           weight: FontWeight.w700,
@@ -484,7 +487,7 @@ class _InspectionDetailScreenState
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    '${f.severity.label} · ${f.source.toUpperCase()}'
+                    '${f.severity.label} · ${f.source == 'inspector' ? 'INSPECTOR' : 'SCAN'}'
                     '${f.confidence != null ? ' · ${(f.confidence! * 100).toStringAsFixed(0)}%' : ''}'
                     '${f.note != null ? '\n${f.note}' : ''}',
                     style: const TextStyle(
@@ -586,7 +589,7 @@ class _InspectionDetailScreenState
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Color(0xFF111418),
+                              color: Colors.white,
                             ),
                           )
                         : const Text('Save Verdict'),

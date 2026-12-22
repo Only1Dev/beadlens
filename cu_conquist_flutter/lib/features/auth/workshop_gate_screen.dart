@@ -383,7 +383,7 @@ class _WorkshopOnboardingViewState
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Color(0xFF111418),
+                                  color: Colors.white,
                                 ),
                               )
                             : Text(

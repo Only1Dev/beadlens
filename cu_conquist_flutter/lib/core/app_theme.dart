@@ -2,22 +2,22 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Industrial dark theme tokens for BeadLens.
+/// Warm Ivory precision-instrument theme tokens for BeadLens.
 class BeadLensTheme {
   BeadLensTheme._();
 
-  static const Color canvas = Color(0xFF0E1116);
-  static const Color surface = Color(0xFF161B22);
-  static const Color surfaceElevated = Color(0xFF1E2530);
-  static const Color border = Color(0xFF2A313C);
+  static const Color canvas = Color(0xFFFAF7F2);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color surfaceElevated = Color(0xFFF2ECE1);
+  static const Color border = Color(0xFFE2D9C8);
 
-  static const Color arcAmber = Color(0xFFF59E0B);
-  static const Color passGreen = Color(0xFF10B981);
-  static const Color failRed = Color(0xFFEF4444);
-  static const Color infoBlue = Color(0xFF38BDF8);
+  static const Color arcAmber = Color(0xFFB45309);
+  static const Color passGreen = Color(0xFF15803D);
+  static const Color failRed = Color(0xFFB91C1C);
+  static const Color infoBlue = Color(0xFF1D4ED8);
 
-  static const Color textPrimary = Color(0xFFF1F5F9);
-  static const Color textMuted = Color(0xFF94A3B8);
+  static const Color textPrimary = Color(0xFF1C1917);
+  static const Color textMuted = Color(0xFF6B655E);
 
   static TextStyle mono({
     double size = 13,
@@ -33,8 +33,8 @@ class BeadLensTheme {
     );
   }
 
-  static ThemeData dark() {
-    final base = ThemeData.dark(useMaterial3: true);
+  static ThemeData light() {
+    final base = ThemeData.light(useMaterial3: true);
     final textTheme = GoogleFonts.ibmPlexSansTextTheme(base.textTheme).apply(
       bodyColor: textPrimary,
       displayColor: textPrimary,
@@ -43,11 +43,11 @@ class BeadLensTheme {
     return base.copyWith(
       scaffoldBackgroundColor: canvas,
       textTheme: textTheme,
-      colorScheme: const ColorScheme.dark(
+      colorScheme: const ColorScheme.light(
         primary: arcAmber,
-        onPrimary: Color(0xFF111418),
+        onPrimary: Colors.white,
         secondary: infoBlue,
-        onSecondary: Color(0xFF0E1116),
+        onSecondary: Colors.white,
         surface: surface,
         onSurface: textPrimary,
         error: failRed,
@@ -96,7 +96,7 @@ class BeadLensTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: arcAmber,
-          foregroundColor: const Color(0xFF111418),
+          foregroundColor: Colors.white,
           minimumSize: const Size(0, 48),
           textStyle: GoogleFonts.ibmPlexSans(
             fontWeight: FontWeight.w700,
