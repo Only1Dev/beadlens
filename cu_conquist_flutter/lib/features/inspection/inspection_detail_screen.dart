@@ -23,11 +23,14 @@ class InspectionDetailScreen extends ConsumerStatefulWidget {
       _InspectionDetailScreenState();
 }
 
+enum _OverlayMode { all, confirmed, raw }
+
 class _InspectionDetailScreenState
     extends ConsumerState<InspectionDetailScreen> {
   late InspectionDetail _detail;
   bool _pinMode = false;
   bool _busy = false;
+  _OverlayMode _overlayMode = _OverlayMode.all;
   int? _selectedFindingId;
   late InspectionStatus _verdict;
   late SeverityLevel _severity;
@@ -102,6 +105,37 @@ class _InspectionDetailScreenState
       await client.defect.updateFinding(
         f.id!,
         confirmed: !f.confirmed,
+      );
+      await _reload();
+    } catch (e) {
+      if (mounted) _showError('$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _editFinding(DefectFinding f) async {
+    final result = await showModalBottomSheet<_ManualDefectInput>(
+      context: context,
+      backgroundColor: BeadLensTheme.surface,
+      isScrollControlled: true,
+      builder: (_) => _ManualDefectSheet(
+        title: 'Edit Finding',
+        submitLabel: 'Save Changes',
+        initialCategory: f.category,
+        initialSeverity: f.severity,
+        initialNote: f.note,
+      ),
+    );
+    if (result == null) return;
+
+    setState(() => _busy = true);
+    try {
+      await client.defect.updateFinding(
+        f.id!,
+        category: result.category,
+        severity: result.severity,
+        note: result.note,
       );
       await _reload();
     } catch (e) {
@@ -270,6 +304,12 @@ class _InspectionDetailScreenState
     final ins = _detail.inspection;
     final isManualFallback = ins.analysisSource == 'manual_review_fallback';
     final aiSummary = _extractAiTriageNote(ins.notes);
+    final visibleFindings = switch (_overlayMode) {
+      _OverlayMode.all => _detail.findings,
+      _OverlayMode.confirmed =>
+        _detail.findings.where((f) => f.confirmed).toList(),
+      _OverlayMode.raw => const <DefectFinding>[],
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -295,13 +335,32 @@ class _InspectionDetailScreenState
         children: [
           BoundingBoxOverlay(
             imageUrl: _detail.signedImageUrl,
-            findings: _detail.findings,
+            findings: visibleFindings,
             imageWidth: ins.imageWidth,
             imageHeight: ins.imageHeight,
             pinMode: _pinMode,
             selectedFindingId: _selectedFindingId,
             onTapNormalized: _pinDefectAt,
             onSelectFinding: (f) => setState(() => _selectedFindingId = f.id),
+          ),
+          const SizedBox(height: 10),
+          SegmentedButton<_OverlayMode>(
+            segments: const [
+              ButtonSegment(
+                value: _OverlayMode.all,
+                label: Text('All Boxes'),
+              ),
+              ButtonSegment(
+                value: _OverlayMode.confirmed,
+                label: Text('Confirmed'),
+              ),
+              ButtonSegment(
+                value: _OverlayMode.raw,
+                label: Text('Raw Photo'),
+              ),
+            ],
+            selected: {_overlayMode},
+            onSelectionChanged: (s) => setState(() => _overlayMode = s.first),
           ),
           const SizedBox(height: 10),
           Row(
@@ -499,6 +558,11 @@ class _InspectionDetailScreenState
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
+                        tooltip: 'Edit finding',
+                        onPressed: _busy ? null : () => _editFinding(f),
+                        icon: const Icon(Icons.edit_outlined, size: 19),
+                      ),
+                      IconButton(
                         tooltip: f.confirmed ? 'Unconfirm' : 'Confirm',
                         onPressed: _busy ? null : () => _toggleConfirm(f),
                         icon: const Icon(Icons.check_rounded, size: 20),
@@ -619,16 +683,40 @@ class _ManualDefectInput {
 }
 
 class _ManualDefectSheet extends StatefulWidget {
-  const _ManualDefectSheet();
+  const _ManualDefectSheet({
+    this.title = 'Pin Surface Defect',
+    this.submitLabel = 'Add Defect Pin',
+    this.initialCategory = DefectCategory.surfacePorosity,
+    this.initialSeverity = SeverityLevel.medium,
+    this.initialNote,
+  });
+
+  final String title;
+  final String submitLabel;
+  final DefectCategory initialCategory;
+  final SeverityLevel initialSeverity;
+  final String? initialNote;
 
   @override
   State<_ManualDefectSheet> createState() => _ManualDefectSheetState();
 }
 
 class _ManualDefectSheetState extends State<_ManualDefectSheet> {
-  DefectCategory _category = DefectCategory.surfacePorosity;
-  SeverityLevel _severity = SeverityLevel.medium;
-  final _noteCtrl = TextEditingController();
+  late DefectCategory _category;
+  late SeverityLevel _severity;
+  late final TextEditingController _noteCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _category = widget.initialCategory == DefectCategory.noVisibleDefect
+        ? DefectCategory.surfacePorosity
+        : widget.initialCategory;
+    _severity = widget.initialSeverity == SeverityLevel.none
+        ? SeverityLevel.medium
+        : widget.initialSeverity;
+    _noteCtrl = TextEditingController(text: widget.initialNote ?? '');
+  }
 
   @override
   void dispose() {
@@ -649,9 +737,9 @@ class _ManualDefectSheetState extends State<_ManualDefectSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Pin Surface Defect',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          Text(
+            widget.title,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 14),
           DropdownButtonFormField<DefectCategory>(
@@ -696,7 +784,7 @@ class _ManualDefectSheetState extends State<_ManualDefectSheet> {
                 ),
               );
             },
-            child: const Text('Add Defect Pin'),
+            child: Text(widget.submitLabel),
           ),
         ],
       ),

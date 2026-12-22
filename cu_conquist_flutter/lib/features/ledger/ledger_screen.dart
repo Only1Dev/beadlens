@@ -381,7 +381,9 @@ class _InspectionCard extends StatelessWidget {
     final ins = detail.inspection;
     final tiltText = ins.tiltDegrees != null
         ? '${ins.tiltDegrees!.toStringAsFixed(0)}° tilt'
-        : 'RGB upload';
+        : 'Upload';
+    final timestamp = _formatTimestamp(ins.createdAt);
+    final findingSummary = _summarizeFindings(detail.findings);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -445,18 +447,22 @@ class _InspectionCard extends StatelessWidget {
                           compact: true,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          '${detail.findings.length} finding(s)',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: BeadLensTheme.textMuted,
+                        Expanded(
+                          child: Text(
+                            findingSummary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: BeadLensTheme.textMuted,
+                            ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '${detail.inspectorName} · $tiltText',
+                      '${detail.inspectorName} · $tiltText · $timestamp',
                       style: const TextStyle(
                         fontSize: 11,
                         color: BeadLensTheme.textMuted,
@@ -474,5 +480,39 @@ class _InspectionCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _formatTimestamp(DateTime dt) {
+    final local = dt.toLocal();
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final m = months[local.month - 1];
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '$m ${local.day} · $hh:$mm';
+  }
+
+  static String _summarizeFindings(List<DefectFinding> findings) {
+    if (findings.isEmpty) return 'No surface defects';
+    final counts = <DefectCategory, int>{};
+    for (final f in findings) {
+      counts[f.category] = (counts[f.category] ?? 0) + 1;
+    }
+    return counts.entries
+        .take(2)
+        .map((e) => '${e.key.label} ×${e.value}')
+        .join(', ');
   }
 }
