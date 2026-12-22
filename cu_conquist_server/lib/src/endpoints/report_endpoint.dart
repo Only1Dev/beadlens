@@ -108,49 +108,81 @@ class ReportEndpoint extends Endpoint {
       orderBy: (t) => t.createdAt,
     );
 
+    final workshopName = workshop?.name ?? 'Workshop';
+    final inspectorName = inspector?.displayName ?? 'Inspector';
+    final materialText = inspection.material ?? 'Unspecified Alloy';
+    final dateText = inspection.createdAt
+        .toUtc()
+        .toIso8601String()
+        .replaceFirst('T', ' ')
+        .split('.')
+        .first;
+    final verdictPhrase = switch (inspection.status) {
+      InspectionStatus.pass => 'PASSED visual surface screening',
+      InspectionStatus.fail =>
+        'FAILED visual surface screening and requires rework',
+      _ => 'is PENDING FURTHER REVIEW',
+    };
+
     final buf = StringBuffer()
       ..writeln('BEADLENS — VISUAL WELD SCREENING REPORT')
-      ..writeln('========================================')
-      ..writeln('Weld Tag      : ${inspection.weldTag}')
-      ..writeln('Workshop      : ${workshop?.name ?? 'Workshop'}')
-      ..writeln('Inspector     : ${inspector?.displayName ?? 'Inspector'}')
-      ..writeln('Material      : ${inspection.material ?? 'Not specified'}')
-      ..writeln('Modality      : Visual Surface Screening (RGB)')
-      ..writeln('Verdict       : ${inspection.status.name.toUpperCase()}')
+      ..writeln('Joint ${inspection.weldTag} ($materialText) | $workshopName')
+      ..writeln('Inspected by $inspectorName on $dateText UTC')
+      ..writeln('')
+      ..writeln('1. EXECUTIVE SUMMARY')
       ..writeln(
-        'Severity      : ${inspection.overallSeverity.name.toUpperCase()}',
-      )
-      ..writeln(
-        'Analysis Mode : ${inspection.analysisSource}'
-        '${inspection.modelVersion != null ? ' (${inspection.modelVersion})' : ''}',
-      )
-      ..writeln('Captured (UTC): ${inspection.createdAt.toIso8601String()}');
+        'Weld joint ${inspection.weldTag} $verdictPhrase with an overall '
+        'surface severity rating of ${inspection.overallSeverity.name.toUpperCase()}. '
+        'A total of ${findings.length} surface observation(s) were logged using '
+        '${_describeAnalysisMode(inspection)}.',
+      );
 
     if (inspection.tiltDegrees != null ||
         inspection.stabilityScore != null ||
         inspection.lightingScore != null) {
-      buf.writeln(
-        'Capture Telemetry: '
-        'Tilt ${inspection.tiltDegrees?.toStringAsFixed(1) ?? '-'} deg | '
-        'Stability ${inspection.stabilityScore?.toStringAsFixed(0) ?? '-'}% | '
-        'Lighting ${inspection.lightingScore?.toStringAsFixed(0) ?? '-'}%',
-      );
+      final parts = <String>[];
+      if (inspection.tiltDegrees != null) {
+        parts.add('camera tilt ${inspection.tiltDegrees!.toStringAsFixed(1)}°');
+      }
+      if (inspection.stabilityScore != null) {
+        parts.add(
+          'hand stability ${inspection.stabilityScore!.toStringAsFixed(0)}%',
+        );
+      }
+      if (inspection.lightingScore != null) {
+        parts.add(
+          'surface lighting ${inspection.lightingScore!.toStringAsFixed(0)}%',
+        );
+      }
+      buf
+        ..writeln('')
+        ..writeln('2. CAPTURE QUALITY TELEMETRY')
+        ..writeln(
+          'Guided sensor telemetry recorded ${parts.join(', ')} at the time of capture.',
+        );
     }
 
-    buf.writeln('');
-    buf.writeln('FINDINGS (${findings.length}):');
+    buf
+      ..writeln('')
+      ..writeln('3. SURFACE FINDINGS (${findings.length})');
     if (findings.isEmpty) {
-      buf.writeln('- No surface defect boxes recorded.');
+      buf.writeln(
+        'No visible surface defect regions were marked on the weld bead or adjacent base metal.',
+      );
     } else {
       for (var i = 0; i < findings.length; i++) {
         final f = findings[i];
+        final catLabel = _prettyCategory(f.category);
         final confStr = f.confidence != null
-            ? ' | conf ${(f.confidence! * 100).toStringAsFixed(0)}%'
+            ? ' (${(f.confidence! * 100).toStringAsFixed(0)}% detector confidence)'
             : '';
-        final statusStr = f.confirmed ? 'confirmed' : 'unconfirmed';
+        final confirmStr = f.confirmed
+            ? 'verified by inspector'
+            : 'awaiting inspector confirmation';
+        final noteStr = f.note != null ? ' — ${f.note}' : '';
         buf.writeln(
-          '${i + 1}. ${f.category.name} [${f.severity.name}]$confStr ($statusStr)'
-          '${f.note != null ? ' — ${f.note}' : ''}',
+          '• ${i + 1}. $catLabel [${f.severity.name.toUpperCase()} severity]$confStr, '
+          '$confirmStr$noteStr.',
         );
       }
     }
@@ -158,22 +190,50 @@ class ReportEndpoint extends Endpoint {
     if (inspection.notes != null && inspection.notes!.isNotEmpty) {
       buf
         ..writeln('')
-        ..writeln('INSPECTOR NOTES:')
-        ..writeln(inspection.notes);
+        ..writeln('4. ASSESSMENT & REWORK NOTES')
+        ..writeln(inspection.notes!.trim());
     }
 
     buf
       ..writeln('')
+      ..writeln('5. TECHNICAL SCOPE & LIMITATIONS')
       ..writeln(
-        'SCOPE NOTICE: RGB camera screening checks visible surface features only. '
-        'Internal defects (subsurface porosity, lack of penetration) require RT/UT inspection.',
+        'This report reflects visual surface screening from RGB photography only. '
+        'It does not evaluate internal or subsurface discontinuities (such as lack of '
+        'penetration or subsurface porosity), which require radiographic (RT) or '
+        'ultrasonic (UT) non-destructive testing.',
       );
 
     return ReportPayload(
       inspectionId: inspectionId,
       weldTag: inspection.weldTag,
-      plainTextReport: buf.toString(),
+      plainTextReport: buf.toString().trimRight(),
       generatedAt: DateTime.now().toUtc(),
     );
+  }
+
+  static String _prettyCategory(DefectCategory c) {
+    return switch (c) {
+      DefectCategory.crack => 'Surface Crack',
+      DefectCategory.surfacePorosity => 'Surface Porosity',
+      DefectCategory.undercut => 'Undercut',
+      DefectCategory.spatter => 'Weld Spatter',
+      DefectCategory.slagInclusion => 'Slag / Surface Inclusion',
+      DefectCategory.overlap => 'Overlap / Cold Lap',
+      DefectCategory.noVisibleDefect => 'No Visible Defect',
+      DefectCategory.unclassified => 'Surface Anomaly',
+    };
+  }
+
+  static String _describeAnalysisMode(Inspection ins) {
+    return switch (ins.analysisSource) {
+      'hybrid_roboflow_gemini' =>
+        'hybrid spatial detection + Gemini surface triage (${ins.modelVersion ?? 'AI'})',
+      'roboflow_hosted' =>
+        'automated spatial detection (${ins.modelVersion ?? 'Roboflow'})',
+      'gemini_vision' =>
+        'Gemini surface vision triage (${ins.modelVersion ?? 'Gemini'})',
+      _ => 'manual inspector visual annotation',
+    };
   }
 }
