@@ -340,7 +340,8 @@ Return strict JSON with this exact schema:
 Rules:
 - box_2d coordinates must be integers 0..1000 normalized to the image.
 - If the weld looks visually clean on the surface, return "findings": [].
-- Return at most 5 clearest surface defects.
+- Inspect BOTH the weld bead itself AND the surrounding base metal.
+- For widespread spatter, cover all distinct spatter clusters (both on the bead and on the plate) using tight regional boxes, up to 12 boxes total.
 ''';
 
       final uri = Uri.parse(
@@ -399,7 +400,7 @@ Rules:
       final rawList = (parsed['findings'] as List<dynamic>?) ?? const [];
 
       final findings = <DefectFinding>[];
-      for (final item in rawList.take(5)) {
+      for (final item in rawList.take(12)) {
         if (item is! Map<String, dynamic>) continue;
         final catStr = (item['category'] as String?) ?? 'unclassified';
         final category = _mapCategory(catStr);

@@ -203,9 +203,19 @@ class BoundingBoxOverlay extends StatelessWidget {
   }
 
   String _boxLabel(DefectFinding f) {
+    final shortName = switch (f.category) {
+      DefectCategory.crack => 'CRACK',
+      DefectCategory.surfacePorosity => 'POROSITY',
+      DefectCategory.undercut => 'UNDERCUT',
+      DefectCategory.spatter => 'SPATTER',
+      DefectCategory.slagInclusion => 'SLAG',
+      DefectCategory.overlap => 'OVERLAP',
+      DefectCategory.noVisibleDefect => 'CLEAN',
+      DefectCategory.unclassified => 'ANOMALY',
+    };
     final conf = f.confidence != null
         ? ' ${(f.confidence! * 100).toStringAsFixed(0)}%'
         : '';
-    return '${f.category.label}$conf';
+    return '$shortName$conf';
   }
 }
