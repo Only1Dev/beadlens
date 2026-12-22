@@ -33,5 +33,6 @@ workshop:
   - createWorkshop:
   - joinWorkshop:
   - updateDisplayName:
+  - leaveWorkshop:
 greeting:
   - hello:

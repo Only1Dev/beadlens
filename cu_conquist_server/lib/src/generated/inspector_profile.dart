@@ -25,7 +25,7 @@ abstract class InspectorProfile
     this.id,
     required this.authUserId,
     this.authUser,
-    required this.workshopId,
+    this.workshopId,
     this.workshop,
     required this.displayName,
     _ieru4qmx.InspectorRole? role,
@@ -37,7 +37,7 @@ abstract class InspectorProfile
     int? id,
     required _is.UuidValue authUserId,
     _iacs.AuthUser? authUser,
-    required int workshopId,
+    int? workshopId,
     _if1e96m2.Workshop? workshop,
     required String displayName,
     _ieru4qmx.InspectorRole? role,
@@ -55,7 +55,7 @@ abstract class InspectorProfile
           : _i09i8d24.Protocol().deserialize<_iacs.AuthUser>(
               jsonSerialization['authUser'],
             ),
-      workshopId: jsonSerialization['workshopId'] as int,
+      workshopId: jsonSerialization['workshopId'] as int?,
       workshop: jsonSerialization['workshop'] == null
           ? null
           : _i09i8d24.Protocol().deserialize<_if1e96m2.Workshop>(
@@ -84,7 +84,7 @@ abstract class InspectorProfile
 
   _iacs.AuthUser? authUser;
 
-  int workshopId;
+  int? workshopId;
 
   _if1e96m2.Workshop? workshop;
 
@@ -117,7 +117,7 @@ abstract class InspectorProfile
       if (id != null) 'id': id,
       'authUserId': authUserId.toJson(),
       if (authUser != null) 'authUser': authUser?.toJson(),
-      'workshopId': workshopId,
+      if (workshopId != null) 'workshopId': workshopId,
       if (workshop != null) 'workshop': workshop?.toJson(),
       'displayName': displayName,
       'role': role.toJson(),
@@ -132,7 +132,7 @@ abstract class InspectorProfile
       if (id != null) 'id': id,
       'authUserId': authUserId.toJson(),
       if (authUser != null) 'authUser': authUser?.toJson(),
-      'workshopId': workshopId,
+      if (workshopId != null) 'workshopId': workshopId,
       if (workshop != null) 'workshop': workshop?.toJsonForProtocol(),
       'displayName': displayName,
       'role': role.toJson(),
@@ -191,7 +191,7 @@ class _InspectorProfileImpl extends InspectorProfile {
     int? id,
     required _is.UuidValue authUserId,
     _iacs.AuthUser? authUser,
-    required int workshopId,
+    int? workshopId,
     _if1e96m2.Workshop? workshop,
     required String displayName,
     _ieru4qmx.InspectorRole? role,
@@ -215,7 +215,7 @@ class _InspectorProfileImpl extends InspectorProfile {
     Object? id = _Undefined,
     _is.UuidValue? authUserId,
     _iacs.AuthUser? authUser = const _UndefinedInspectorProfile$authUser(),
-    int? workshopId,
+    Object? workshopId = _Undefined,
     _if1e96m2.Workshop? workshop = const _UndefinedInspectorProfile$workshop(),
     String? displayName,
     _ieru4qmx.InspectorRole? role,
@@ -227,7 +227,7 @@ class _InspectorProfileImpl extends InspectorProfile {
       authUser: authUser is _is.UndefinedSentinel
           ? this.authUser?.copyWith()
           : authUser,
-      workshopId: workshopId ?? this.workshopId,
+      workshopId: workshopId is int? ? workshopId : this.workshopId,
       workshop: workshop is _is.UndefinedSentinel
           ? this.workshop?.copyWith()
           : workshop,
@@ -249,7 +249,7 @@ class InspectorProfileUpdateTable
     value,
   );
 
-  _is.ColumnValue<int, int> workshopId(int value) => _is.ColumnValue(
+  _is.ColumnValue<int, int> workshopId(int? value) => _is.ColumnValue(
     table.workshopId,
     value,
   );
@@ -412,6 +412,8 @@ class InspectorProfileRepository {
   const InspectorProfileRepository._();
 
   final attachRow = const InspectorProfileAttachRowRepository._();
+
+  final detachRow = const InspectorProfileDetachRowRepository._();
 
   /// Returns a list of [InspectorProfile]s matching the given query parameters.
   ///
@@ -920,6 +922,32 @@ class InspectorProfileAttachRowRepository {
     }
 
     var $inspectorProfile = inspectorProfile.copyWith(workshopId: workshop.id);
+    await session.db.updateRow<InspectorProfile>(
+      $inspectorProfile,
+      columns: [InspectorProfile.t.workshopId],
+      transaction: transaction,
+    );
+  }
+}
+
+class InspectorProfileDetachRowRepository {
+  const InspectorProfileDetachRowRepository._();
+
+  /// Detaches the relation between this [InspectorProfile] and the [Workshop] set in `workshop`
+  /// by setting the [InspectorProfile]'s foreign key `workshopId` to `null`.
+  ///
+  /// This removes the association between the two models without deleting
+  /// the related record.
+  Future<void> workshop(
+    _is.DatabaseSession session,
+    InspectorProfile inspectorProfile, {
+    _is.Transaction? transaction,
+  }) async {
+    if (inspectorProfile.id == null) {
+      throw ArgumentError.notNull('inspectorProfile.id');
+    }
+
+    var $inspectorProfile = inspectorProfile.copyWith(workshopId: null);
     await session.db.updateRow<InspectorProfile>(
       $inspectorProfile,
       columns: [InspectorProfile.t.workshopId],

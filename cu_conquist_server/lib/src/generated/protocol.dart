@@ -468,8 +468,8 @@ class Protocol extends _is.DatabaseSerializationManager
         _isp.ColumnDefinition(
           name: 'workshopId',
           columnType: _isp.ColumnType.bigint,
-          isNullable: false,
-          dartType: 'int',
+          isNullable: true,
+          dartType: 'int?',
         ),
         _isp.ColumnDefinition(
           name: 'displayName',
@@ -510,7 +510,7 @@ class Protocol extends _is.DatabaseSerializationManager
           referenceTableSchema: 'public',
           referenceColumns: ['id'],
           onUpdate: _isp.ForeignKeyAction.noAction,
-          onDelete: _isp.ForeignKeyAction.cascade,
+          onDelete: _isp.ForeignKeyAction.setNull,
           matchType: null,
         ),
       ],

@@ -86,6 +86,52 @@ class SummaryTeamScreen extends ConsumerWidget {
                       color: BeadLensTheme.textMuted,
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          backgroundColor: BeadLensTheme.surface,
+                          title: const Text('Leave Workshop?'),
+                          content: Text(
+                            'Leave ${workshop.workshop.name}? Past inspections stay in its ledger, and you can create or join another workshop right away.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: const Text('Cancel'),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: BeadLensTheme.arcAmber,
+                                foregroundColor: const Color(0xFF111418),
+                              ),
+                              onPressed: () => Navigator.of(ctx).pop(true),
+                              child: const Text('Leave'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true) return;
+                      try {
+                        await ref
+                            .read(workshopProvider.notifier)
+                            .leaveWorkshop();
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Could not leave workshop: $e'),
+                              backgroundColor: BeadLensTheme.failRed,
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.exit_to_app_rounded, size: 18),
+                    label: const Text('Leave / Switch Workshop'),
+                  ),
                 ],
               ),
             ),

@@ -15,7 +15,7 @@ class InspectionEndpoint extends Endpoint {
   Stream<WorkshopEvent> watchWorkshopUpdates(Session session) async* {
     final profile = await requireInspectorProfile(session);
     final stream = session.messages.createStream<WorkshopEvent>(
-      workshopChannel(profile.workshopId),
+      workshopChannel(profile.workshopId!),
     );
     await for (final event in stream) {
       yield event;
@@ -44,7 +44,7 @@ class InspectionEndpoint extends Endpoint {
     final placeholder = await Inspection.db.insertRow(
       session,
       Inspection(
-        workshopId: profile.workshopId,
+        workshopId: profile.workshopId!,
         inspectorId: profile.id!,
         weldTag: cleanTag,
         material: material?.trim().isEmpty == true ? null : material?.trim(),
@@ -61,7 +61,7 @@ class InspectionEndpoint extends Endpoint {
 
     final inspectionId = placeholder.id!;
     final trustedPath =
-        'workshops/${profile.workshopId}/inspections/$inspectionId/capture.jpg';
+        'workshops/${profile.workshopId!}/inspections/$inspectionId/capture.jpg';
 
     await Inspection.db.updateRow(
       session,
@@ -97,7 +97,7 @@ class InspectionEndpoint extends Endpoint {
     final inspection = await _requireOwnedInspection(
       session,
       inspectionId,
-      profile.workshopId,
+      profile.workshopId!,
     );
 
     final verified = await session.storage.verifyUpload(
@@ -153,7 +153,7 @@ class InspectionEndpoint extends Endpoint {
       findingsOverride: savedFindings,
     );
     await session.messages.postMessage(
-      workshopChannel(profile.workshopId),
+      workshopChannel(profile.workshopId!),
       WorkshopEvent(inspectionId: inspectionId, eventType: 'created'),
     );
     return detail;
@@ -173,7 +173,7 @@ class InspectionEndpoint extends Endpoint {
     final rows = await Inspection.db.find(
       session,
       where: (t) {
-        final ws = t.workshopId.equals(profile.workshopId);
+        final ws = t.workshopId.equals(profile.workshopId!);
         if (statusFilter != null) {
           return ws & t.status.equals(statusFilter);
         }
@@ -200,7 +200,7 @@ class InspectionEndpoint extends Endpoint {
     final inspection = await _requireOwnedInspection(
       session,
       inspectionId,
-      profile.workshopId,
+      profile.workshopId!,
     );
     return _hydrateDetail(session, inspection);
   }
@@ -217,7 +217,7 @@ class InspectionEndpoint extends Endpoint {
     final inspection = await _requireOwnedInspection(
       session,
       inspectionId,
-      profile.workshopId,
+      profile.workshopId!,
     );
 
     if (status == InspectionStatus.uploading ||
@@ -239,7 +239,7 @@ class InspectionEndpoint extends Endpoint {
       ),
     );
     await session.messages.postMessage(
-      workshopChannel(profile.workshopId),
+      workshopChannel(profile.workshopId!),
       WorkshopEvent(inspectionId: inspectionId, eventType: 'reviewed'),
     );
     return _hydrateDetail(session, updated);
@@ -251,7 +251,7 @@ class InspectionEndpoint extends Endpoint {
     final inspection = await _requireOwnedInspection(
       session,
       inspectionId,
-      profile.workshopId,
+      profile.workshopId!,
     );
 
     if (inspection.inspectorId != profile.id &&
@@ -273,7 +273,7 @@ class InspectionEndpoint extends Endpoint {
 
     await Inspection.db.deleteRow(session, inspection);
     await session.messages.postMessage(
-      workshopChannel(profile.workshopId),
+      workshopChannel(profile.workshopId!),
       WorkshopEvent(inspectionId: inspectionId, eventType: 'deleted'),
     );
   }

@@ -2,7 +2,7 @@ class: InspectorProfile
 table: inspector_profile
 fields:
   authUser: module:serverpod_auth_core:AuthUser?, relation(onDelete=Cascade)
-  workshop: Workshop?, relation(onDelete=Cascade)
+  workshop: Workshop?, relation(optional, onDelete=SetNull)
   displayName: String
   role: InspectorRole, default=inspector
   createdAt: DateTime, default=now

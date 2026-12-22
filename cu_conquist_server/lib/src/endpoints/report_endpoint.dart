@@ -13,7 +13,7 @@ class ReportEndpoint extends Endpoint {
     final profile = await requireInspectorProfile(session);
     final inspections = await Inspection.db.find(
       session,
-      where: (t) => t.workshopId.equals(profile.workshopId),
+      where: (t) => t.workshopId.equals(profile.workshopId!),
       orderBy: (t) => t.createdAt.desc(),
     );
 
@@ -97,7 +97,7 @@ class ReportEndpoint extends Endpoint {
       );
     }
 
-    final workshop = await Workshop.db.findById(session, profile.workshopId);
+    final workshop = await Workshop.db.findById(session, profile.workshopId!);
     final inspector = await InspectorProfile.db.findById(
       session,
       inspection.inspectorId,

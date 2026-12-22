@@ -831,6 +831,16 @@ class Endpoints extends _is.EndpointDispatch {
                     params['displayName'],
                   ),
         ),
+        'leaveWorkshop': _is.MethodConnector(
+          name: 'leaveWorkshop',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['workshop'] as _iwlbugt6.WorkshopEndpoint)
+                  .leaveWorkshop(session),
+        ),
       },
     );
     connectors['greeting'] = _is.EndpointConnector(

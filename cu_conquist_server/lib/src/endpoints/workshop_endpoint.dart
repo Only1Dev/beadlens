@@ -21,7 +21,7 @@ class WorkshopEndpoint extends Endpoint {
       session,
       where: (t) => t.authUserId.equals(authUserId),
     );
-    if (profile == null) {
+    if (profile == null || profile.workshopId == null) {
       return null;
     }
     return _buildContext(session, profile);
@@ -54,7 +54,7 @@ class WorkshopEndpoint extends Endpoint {
       session,
       where: (t) => t.authUserId.equals(authUserId),
     );
-    if (existing != null) {
+    if (existing != null && existing.workshopId != null) {
       throw InspectionException(
         message: 'You already belong to a workshop.',
         code: 'already_in_workshop',
@@ -71,15 +71,24 @@ class WorkshopEndpoint extends Endpoint {
       ),
     );
 
-    final profile = await InspectorProfile.db.insertRow(
-      session,
-      InspectorProfile(
-        authUserId: authUserId,
-        workshopId: workshop.id!,
-        displayName: cleanName,
-        role: InspectorRole.lead,
-      ),
-    );
+    final profile = existing == null
+        ? await InspectorProfile.db.insertRow(
+            session,
+            InspectorProfile(
+              authUserId: authUserId,
+              workshopId: workshop.id!,
+              displayName: cleanName,
+              role: InspectorRole.lead,
+            ),
+          )
+        : await InspectorProfile.db.updateRow(
+            session,
+            existing.copyWith(
+              workshopId: workshop.id!,
+              displayName: cleanName,
+              role: InspectorRole.lead,
+            ),
+          );
 
     return _buildContext(session, profile);
   }
@@ -111,7 +120,7 @@ class WorkshopEndpoint extends Endpoint {
       session,
       where: (t) => t.authUserId.equals(authUserId),
     );
-    if (existing != null) {
+    if (existing != null && existing.workshopId != null) {
       throw InspectionException(
         message: 'You already belong to a workshop.',
         code: 'already_in_workshop',
@@ -129,15 +138,24 @@ class WorkshopEndpoint extends Endpoint {
       );
     }
 
-    final profile = await InspectorProfile.db.insertRow(
-      session,
-      InspectorProfile(
-        authUserId: authUserId,
-        workshopId: workshop.id!,
-        displayName: cleanName,
-        role: InspectorRole.inspector,
-      ),
-    );
+    final profile = existing == null
+        ? await InspectorProfile.db.insertRow(
+            session,
+            InspectorProfile(
+              authUserId: authUserId,
+              workshopId: workshop.id!,
+              displayName: cleanName,
+              role: InspectorRole.inspector,
+            ),
+          )
+        : await InspectorProfile.db.updateRow(
+            session,
+            existing.copyWith(
+              workshopId: workshop.id!,
+              displayName: cleanName,
+              role: InspectorRole.inspector,
+            ),
+          );
 
     return _buildContext(session, profile);
   }
@@ -162,11 +180,24 @@ class WorkshopEndpoint extends Endpoint {
     return _buildContext(session, updated);
   }
 
+  /// Detaches the signed-in inspector from their current workshop so they
+  /// can create or join another workshop while preserving past inspections.
+  Future<void> leaveWorkshop(Session session) async {
+    final profile = await requireInspectorProfile(session);
+    await InspectorProfile.db.updateRow(
+      session,
+      profile.copyWith(
+        workshopId: null,
+        role: InspectorRole.inspector,
+      ),
+    );
+  }
+
   Future<WorkshopContext> _buildContext(
     Session session,
     InspectorProfile profile,
   ) async {
-    final workshopId = profile.workshopId;
+    final workshopId = profile.workshopId!;
     final workshop = await Workshop.db.findById(session, workshopId);
     if (workshop == null) {
       throw InspectionException(

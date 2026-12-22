@@ -23,7 +23,7 @@ abstract class InspectorProfile
     this.id,
     required this.authUserId,
     this.authUser,
-    required this.workshopId,
+    this.workshopId,
     this.workshop,
     required this.displayName,
     _ieru4qmx.InspectorRole? role,
@@ -35,7 +35,7 @@ abstract class InspectorProfile
     int? id,
     required _isc.UuidValue authUserId,
     _iacc.AuthUser? authUser,
-    required int workshopId,
+    int? workshopId,
     _if1e96m2.Workshop? workshop,
     required String displayName,
     _ieru4qmx.InspectorRole? role,
@@ -53,7 +53,7 @@ abstract class InspectorProfile
           : _ihtefkgx.Protocol().deserialize<_iacc.AuthUser>(
               jsonSerialization['authUser'],
             ),
-      workshopId: jsonSerialization['workshopId'] as int,
+      workshopId: jsonSerialization['workshopId'] as int?,
       workshop: jsonSerialization['workshop'] == null
           ? null
           : _ihtefkgx.Protocol().deserialize<_if1e96m2.Workshop>(
@@ -80,7 +80,7 @@ abstract class InspectorProfile
 
   _iacc.AuthUser? authUser;
 
-  int workshopId;
+  int? workshopId;
 
   _if1e96m2.Workshop? workshop;
 
@@ -110,7 +110,7 @@ abstract class InspectorProfile
       if (id != null) 'id': id,
       'authUserId': authUserId.toJson(),
       if (authUser != null) 'authUser': authUser?.toJson(),
-      'workshopId': workshopId,
+      if (workshopId != null) 'workshopId': workshopId,
       if (workshop != null) 'workshop': workshop?.toJson(),
       'displayName': displayName,
       'role': role.toJson(),
@@ -125,7 +125,7 @@ abstract class InspectorProfile
       if (id != null) 'id': id,
       'authUserId': authUserId.toJson(),
       if (authUser != null) 'authUser': authUser?.toJson(),
-      'workshopId': workshopId,
+      if (workshopId != null) 'workshopId': workshopId,
       if (workshop != null) 'workshop': workshop?.toJsonForProtocol(),
       'displayName': displayName,
       'role': role.toJson(),
@@ -156,7 +156,7 @@ class _InspectorProfileImpl extends InspectorProfile {
     int? id,
     required _isc.UuidValue authUserId,
     _iacc.AuthUser? authUser,
-    required int workshopId,
+    int? workshopId,
     _if1e96m2.Workshop? workshop,
     required String displayName,
     _ieru4qmx.InspectorRole? role,
@@ -180,7 +180,7 @@ class _InspectorProfileImpl extends InspectorProfile {
     Object? id = _Undefined,
     _isc.UuidValue? authUserId,
     _iacc.AuthUser? authUser = const _UndefinedInspectorProfile$authUser(),
-    int? workshopId,
+    Object? workshopId = _Undefined,
     _if1e96m2.Workshop? workshop = const _UndefinedInspectorProfile$workshop(),
     String? displayName,
     _ieru4qmx.InspectorRole? role,
@@ -192,7 +192,7 @@ class _InspectorProfileImpl extends InspectorProfile {
       authUser: authUser is _isc.UndefinedSentinel
           ? this.authUser?.copyWith()
           : authUser,
-      workshopId: workshopId ?? this.workshopId,
+      workshopId: workshopId is int? ? workshopId : this.workshopId,
       workshop: workshop is _isc.UndefinedSentinel
           ? this.workshop?.copyWith()
           : workshop,

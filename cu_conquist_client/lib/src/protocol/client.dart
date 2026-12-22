@@ -615,6 +615,14 @@ class EndpointWorkshop extends _isc.EndpointRef {
     'updateDisplayName',
     {'displayName': displayName},
   );
+
+  /// Detaches the signed-in inspector from their current workshop so they
+  /// can create or join another workshop while preserving past inspections.
+  _ida.Future<void> leaveWorkshop() => caller.callServerEndpoint<void>(
+    'workshop',
+    'leaveWorkshop',
+    {},
+  );
 }
 
 /// This is an example endpoint that returns a greeting message through

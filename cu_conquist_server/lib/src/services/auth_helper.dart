@@ -23,7 +23,7 @@ Future<InspectorProfile> requireInspectorProfile(Session session) async {
     session,
     where: (t) => t.authUserId.equals(authUserId),
   );
-  if (profile == null) {
+  if (profile == null || profile.workshopId == null) {
     throw InspectionException(
       message: 'Join or create a workshop before performing inspections.',
       code: 'no_workshop',

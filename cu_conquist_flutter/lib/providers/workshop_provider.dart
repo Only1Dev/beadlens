@@ -86,6 +86,17 @@ class WorkshopNotifier extends AsyncNotifier<WorkshopContext?> {
     }
   }
 
+  Future<void> leaveWorkshop() async {
+    state = const AsyncLoading();
+    try {
+      await client.workshop.leaveWorkshop();
+      state = const AsyncData(null);
+    } catch (err, st) {
+      state = AsyncError(err, st);
+      rethrow;
+    }
+  }
+
   Future<void> signOut() async {
     await client.auth.signOutDevice();
     state = const AsyncData(null);
