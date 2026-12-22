@@ -110,6 +110,8 @@ class SummaryTeamScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    _PassRateBar(summary: summary),
+                    const Divider(height: 24),
                     const Text(
                       'Surface Defect Breakdown',
                       style: TextStyle(
@@ -230,6 +232,64 @@ class _BreakdownBar extends StatelessWidget {
             minHeight: 7,
             backgroundColor: BeadLensTheme.surfaceElevated,
             color: BeadLensTheme.arcAmber,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PassRateBar extends StatelessWidget {
+  const _PassRateBar({required this.summary});
+
+  final WorkshopSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final reviewed = summary.passCount + summary.failCount;
+    final passRate = reviewed > 0 ? summary.passCount / reviewed : 0.0;
+    final pctLabel = reviewed > 0
+        ? '${(passRate * 100).toStringAsFixed(0)}%'
+        : '—';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Reviewed Weld Pass Rate',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              pctLabel,
+              style: BeadLensTheme.mono(
+                size: 16,
+                weight: FontWeight.w700,
+                color: passRate >= 0.7 || reviewed == 0
+                    ? BeadLensTheme.passGreen
+                    : BeadLensTheme.arcAmber,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(5),
+          child: LinearProgressIndicator(
+            value: passRate,
+            minHeight: 8,
+            backgroundColor: BeadLensTheme.surfaceElevated,
+            color: BeadLensTheme.passGreen,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${summary.passCount} Pass · ${summary.failCount} Fail · ${summary.reviewCount} Pending Review',
+          style: const TextStyle(
+            fontSize: 12,
+            color: BeadLensTheme.textMuted,
           ),
         ),
       ],

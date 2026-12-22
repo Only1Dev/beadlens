@@ -37,6 +37,8 @@ class _GuidedCaptureScreenState extends ConsumerState<GuidedCaptureScreen> {
   // Sensor telemetry (accelerometer-based tilt & stability).
   StreamSubscription<AccelerometerEvent>? _accelSub;
   double _tiltDegrees = 0;
+  double _tiltNormX = 0;
+  double _tiltNormY = 0;
   double _stabilityScore = 100;
   double _prevMag = 9.81;
   bool _hasSensorReading = false;
@@ -97,6 +99,10 @@ class _GuidedCaptureScreenState extends ConsumerState<GuidedCaptureScreen> {
               setState(() {
                 _hasSensorReading = true;
                 _tiltDegrees = _tiltDegrees * 0.75 + rawTilt * 0.25;
+                _tiltNormX =
+                    _tiltNormX * 0.75 + (event.x / 6.0).clamp(-1.0, 1.0) * 0.25;
+                _tiltNormY =
+                    _tiltNormY * 0.75 + (event.y / 6.0).clamp(-1.0, 1.0) * 0.25;
                 _stabilityScore = _stabilityScore * 0.7 + rawStability * 0.3;
               });
             },
@@ -434,16 +440,23 @@ class _GuidedCaptureScreenState extends ConsumerState<GuidedCaptureScreen> {
                       ),
                       child: Row(
                         children: [
-                          Icon(
-                            ready
-                                ? Icons.check_circle_outline_rounded
-                                : Icons.screen_rotation_alt_rounded,
-                            size: 18,
-                            color: ready
-                                ? BeadLensTheme.passGreen
-                                : BeadLensTheme.arcAmber,
-                          ),
-                          const SizedBox(width: 8),
+                          if (_hasSensorReading)
+                            _SpiritLevelBubble(
+                              normX: _tiltNormX,
+                              normY: _tiltNormY,
+                              isLevel: isLevel,
+                            )
+                          else
+                            Icon(
+                              ready
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.screen_rotation_alt_rounded,
+                              size: 18,
+                              color: ready
+                                  ? BeadLensTheme.passGreen
+                                  : BeadLensTheme.arcAmber,
+                            ),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               !_hasSensorReading
@@ -728,6 +741,25 @@ class _ReviewCaptureView extends StatelessWidget {
               hintText: 'e.g. Mild Steel, SS304',
             ),
           ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final mat in const [
+                'Mild Steel',
+                'SS304',
+                'Aluminum',
+                'Cast Iron',
+              ])
+                ActionChip(
+                  label: Text(mat, style: const TextStyle(fontSize: 12)),
+                  backgroundColor: BeadLensTheme.surface,
+                  side: const BorderSide(color: BeadLensTheme.border),
+                  onPressed: submitting ? null : () => materialCtrl.text = mat,
+                ),
+            ],
+          ),
           const SizedBox(height: 20),
           Row(
             children: [
@@ -838,4 +870,43 @@ _PreparedImage _prepareAndScoreImage(Uint8List rawBytes) {
     lightingScore: score,
     warning: warning,
   );
+}
+
+class _SpiritLevelBubble extends StatelessWidget {
+  const _SpiritLevelBubble({
+    required this.normX,
+    required this.normY,
+    required this.isLevel,
+  });
+
+  final double normX;
+  final double normY;
+  final bool isLevel;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isLevel ? BeadLensTheme.passGreen : BeadLensTheme.arcAmber;
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: 1.5),
+        color: Colors.black54,
+      ),
+      child: Center(
+        child: Transform.translate(
+          offset: Offset(normX * 8, -normY * 8),
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

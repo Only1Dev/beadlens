@@ -210,10 +210,63 @@ class _InspectionDetailScreenState
     );
   }
 
+  Future<void> _confirmAndDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: BeadLensTheme.surface,
+        title: const Text('Delete Inspection?'),
+        content: Text(
+          'Remove ${_detail.inspection.weldTag} and its stored photo from the workshop ledger?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: BeadLensTheme.failRed,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(inspectionsProvider.notifier)
+          .deleteInspection(_detail.inspection.id!);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        _showError('$e');
+      }
+    }
+  }
+
+  String? _extractAiTriageNote(String? notes) {
+    if (notes == null) return null;
+    final trimmed = notes.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('AI Triage (Gemini):')) {
+      return trimmed.replaceFirst('AI Triage (Gemini):', '').trim();
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final ins = _detail.inspection;
     final isManualFallback = ins.analysisSource == 'manual_review_fallback';
+    final aiSummary = _extractAiTriageNote(ins.notes);
 
     return Scaffold(
       appBar: AppBar(
@@ -223,6 +276,14 @@ class _InspectionDetailScreenState
             tooltip: 'Share report',
             onPressed: _busy ? null : _openReport,
             icon: const Icon(Icons.description_outlined),
+          ),
+          IconButton(
+            tooltip: 'Delete inspection',
+            onPressed: _busy ? null : _confirmAndDelete,
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: BeadLensTheme.failRed,
+            ),
           ),
         ],
       ),
@@ -306,6 +367,51 @@ class _InspectionDetailScreenState
               ],
             ),
           ),
+          if (aiSummary != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: BeadLensTheme.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: BeadLensTheme.infoBlue.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.psychology_alt_outlined,
+                        size: 16,
+                        color: BeadLensTheme.infoBlue,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'AI SURFACE TRIAGE',
+                        style: BeadLensTheme.mono(
+                          size: 11,
+                          weight: FontWeight.w700,
+                          color: BeadLensTheme.infoBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    aiSummary,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: BeadLensTheme.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Wrap(
             spacing: 8,
@@ -354,6 +460,15 @@ class _InspectionDetailScreenState
           else
             for (final f in _detail.findings) ...[
               Card(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: _selectedFindingId == f.id
+                        ? f.severity.color
+                        : BeadLensTheme.border,
+                    width: _selectedFindingId == f.id ? 2.0 : 1.0,
+                  ),
+                ),
                 child: ListTile(
                   onTap: () => setState(() => _selectedFindingId = f.id),
                   leading: Icon(
