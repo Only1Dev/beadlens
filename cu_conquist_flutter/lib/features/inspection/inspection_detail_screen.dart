@@ -310,6 +310,364 @@ class _InspectionDetailScreenState
         _detail.findings.where((f) => f.confirmed).toList(),
       _OverlayMode.raw => const <DefectFinding>[],
     };
+    final isDesktop = MediaQuery.of(context).size.width >= 960;
+
+    final viewerWidgets = <Widget>[
+      Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: BeadLensTheme.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: BeadLensTheme.border),
+          boxShadow: BeadLensTheme.cardShadow,
+        ),
+        child: Column(
+          children: [
+            BoundingBoxOverlay(
+              imageUrl: _detail.signedImageUrl,
+              findings: visibleFindings,
+              imageWidth: ins.imageWidth,
+              imageHeight: ins.imageHeight,
+              pinMode: _pinMode,
+              selectedFindingId: _selectedFindingId,
+              onTapNormalized: _pinDefectAt,
+              onSelectFinding: (f) => setState(() => _selectedFindingId = f.id),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<_OverlayMode>(
+              segments: const [
+                ButtonSegment(
+                  value: _OverlayMode.all,
+                  label: Text('All Boxes'),
+                ),
+                ButtonSegment(
+                  value: _OverlayMode.confirmed,
+                  label: Text('Confirmed'),
+                ),
+                ButtonSegment(
+                  value: _OverlayMode.raw,
+                  label: Text('Raw Photo'),
+                ),
+              ],
+              selected: {_overlayMode},
+              onSelectionChanged: (s) => setState(() => _overlayMode = s.first),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() => _pinMode = !_pinMode),
+              icon: Icon(
+                _pinMode
+                    ? Icons.close_rounded
+                    : Icons.add_location_alt_outlined,
+                color: _pinMode ? BeadLensTheme.arcAmber : null,
+              ),
+              label: Text(_pinMode ? 'Cancel Pin' : 'Pin Defect'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _busy ? null : _openReport,
+              icon: const Icon(Icons.ios_share_rounded),
+              label: const Text('Report'),
+            ),
+          ),
+        ],
+      ),
+      if (isDesktop) ...[
+        const SizedBox(height: 14),
+        const ModalityScopeBanner(compact: true),
+      ],
+    ];
+
+    final detailsWidgets = <Widget>[
+      Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: isManualFallback
+              ? BeadLensTheme.arcAmberSoft
+              : BeadLensTheme.infoBlue.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isManualFallback
+                ? BeadLensTheme.arcAmber.withValues(alpha: 0.35)
+                : BeadLensTheme.infoBlue.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isManualFallback
+                  ? Icons.edit_note_rounded
+                  : Icons.verified_outlined,
+              size: 18,
+              color: isManualFallback
+                  ? BeadLensTheme.arcAmber
+                  : BeadLensTheme.infoBlue,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                isManualFallback
+                    ? 'Visual Review Mode — tap "Pin Defect" to annotate visible surface flaws.'
+                    : 'Automated surface screening complete. Confirm or adjust findings below.',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: BeadLensTheme.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (aiSummary != null) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: BeadLensTheme.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: BeadLensTheme.infoBlue.withValues(alpha: 0.35),
+            ),
+            boxShadow: BeadLensTheme.cardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.fact_check_outlined,
+                    size: 16,
+                    color: BeadLensTheme.infoBlue,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'SURFACE ASSESSMENT',
+                    style: BeadLensTheme.mono(
+                      size: 11,
+                      weight: FontWeight.w700,
+                      color: BeadLensTheme.infoBlue,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                aiSummary,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.45,
+                  color: BeadLensTheme.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: 12),
+      _NdtImpactCard(findings: _detail.findings),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          StatusPill(label: ins.status.label, color: ins.status.color),
+          StatusPill(
+            label: 'SEV: ${ins.overallSeverity.label}',
+            color: ins.overallSeverity.color,
+          ),
+          if (ins.tiltDegrees != null)
+            StatusPill(
+              label: 'TILT ${ins.tiltDegrees!.toStringAsFixed(0)}°',
+              color: BeadLensTheme.infoBlue,
+            ),
+          if (ins.material != null && ins.material!.isNotEmpty)
+            StatusPill(
+              label: ins.material!.toUpperCase(),
+              color: BeadLensTheme.textMuted,
+            ),
+        ],
+      ),
+      const SizedBox(height: 18),
+      Text(
+        'SURFACE FINDINGS (${_detail.findings.length})',
+        style: BeadLensTheme.mono(
+          size: 11,
+          weight: FontWeight.w700,
+          color: BeadLensTheme.textMuted,
+          letterSpacing: 0.8,
+        ),
+      ),
+      const SizedBox(height: 8),
+      if (_detail.findings.isEmpty)
+        const Card(
+          child: Padding(
+            padding: EdgeInsets.all(14),
+            child: Text(
+              'No defect boxes recorded yet. Tap "Pin Defect" to mark a surface flaw, or mark Pass if the weld bead is clean.',
+              style: TextStyle(color: BeadLensTheme.textMuted, fontSize: 13),
+            ),
+          ),
+        )
+      else
+        for (final f in _detail.findings) ...[
+          Card(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: _selectedFindingId == f.id
+                    ? f.severity.color
+                    : BeadLensTheme.border,
+                width: _selectedFindingId == f.id ? 2.0 : 1.0,
+              ),
+            ),
+            child: ListTile(
+              onTap: () => setState(() => _selectedFindingId = f.id),
+              leading: Icon(
+                f.confirmed
+                    ? Icons.verified_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: f.confirmed
+                    ? BeadLensTheme.passGreen
+                    : BeadLensTheme.arcAmber,
+              ),
+              title: Text(
+                f.category.label,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                '${f.severity.label} · ${f.source == 'inspector' ? 'INSPECTOR' : 'SCAN'}'
+                '${f.confidence != null ? ' · ${(f.confidence! * 100).toStringAsFixed(0)}%' : ''}'
+                '${f.note != null ? '\n${f.note}' : ''}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: BeadLensTheme.textMuted,
+                ),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Edit finding',
+                    onPressed: _busy ? null : () => _editFinding(f),
+                    icon: const Icon(Icons.edit_outlined, size: 19),
+                  ),
+                  IconButton(
+                    tooltip: f.confirmed ? 'Unconfirm' : 'Confirm',
+                    onPressed: _busy ? null : () => _toggleConfirm(f),
+                    icon: const Icon(Icons.check_rounded, size: 20),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete finding',
+                    onPressed: _busy ? null : () => _deleteFinding(f),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 20,
+                      color: BeadLensTheme.failRed,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      const SizedBox(height: 14),
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: BeadLensTheme.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: BeadLensTheme.border),
+          boxShadow: BeadLensTheme.cardShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Inspector Verdict',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<InspectionStatus>(
+              segments: const [
+                ButtonSegment(
+                  value: InspectionStatus.pass,
+                  label: Text('Pass'),
+                ),
+                ButtonSegment(
+                  value: InspectionStatus.needsReview,
+                  label: Text('Review'),
+                ),
+                ButtonSegment(
+                  value: InspectionStatus.fail,
+                  label: Text('Fail'),
+                ),
+              ],
+              selected: {_verdict},
+              onSelectionChanged: _busy
+                  ? null
+                  : (s) => setState(() => _verdict = s.first),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<SeverityLevel>(
+              initialValue: _severity,
+              decoration: const InputDecoration(
+                labelText: 'Overall Surface Severity',
+              ),
+              items: SeverityLevel.values
+                  .map(
+                    (s) => DropdownMenuItem(value: s, child: Text(s.label)),
+                  )
+                  .toList(),
+              onChanged: _busy
+                  ? null
+                  : (v) {
+                      if (v != null) setState(() => _severity = v);
+                    },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _notesCtrl,
+              enabled: !_busy,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Inspector Notes',
+                hintText: 'e.g. Grind undercut and re-weld pass 2',
+              ),
+            ),
+            const SizedBox(height: 14),
+            ElevatedButton(
+              onPressed: _busy ? null : _saveVerdict,
+              child: _busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Save Verdict'),
+            ),
+          ],
+        ),
+      ),
+      if (!isDesktop) ...[
+        const SizedBox(height: 14),
+        const ModalityScopeBanner(compact: true),
+      ],
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -330,343 +688,47 @@ class _InspectionDetailScreenState
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-        children: [
-          BoundingBoxOverlay(
-            imageUrl: _detail.signedImageUrl,
-            findings: visibleFindings,
-            imageWidth: ins.imageWidth,
-            imageHeight: ins.imageHeight,
-            pinMode: _pinMode,
-            selectedFindingId: _selectedFindingId,
-            onTapNormalized: _pinDefectAt,
-            onSelectFinding: (f) => setState(() => _selectedFindingId = f.id),
-          ),
-          const SizedBox(height: 10),
-          SegmentedButton<_OverlayMode>(
-            segments: const [
-              ButtonSegment(
-                value: _OverlayMode.all,
-                label: Text('All Boxes'),
-              ),
-              ButtonSegment(
-                value: _OverlayMode.confirmed,
-                label: Text('Confirmed'),
-              ),
-              ButtonSegment(
-                value: _OverlayMode.raw,
-                label: Text('Raw Photo'),
-              ),
-            ],
-            selected: {_overlayMode},
-            onSelectionChanged: (s) => setState(() => _overlayMode = s.first),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() => _pinMode = !_pinMode),
-                  icon: Icon(
-                    _pinMode
-                        ? Icons.close_rounded
-                        : Icons.add_location_alt_outlined,
-                    color: _pinMode ? BeadLensTheme.arcAmber : null,
-                  ),
-                  label: Text(_pinMode ? 'Cancel Pin' : 'Pin Defect'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : _openReport,
-                  icon: const Icon(Icons.ios_share_rounded),
-                  label: const Text('Report'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: isManualFallback
-                  ? BeadLensTheme.arcAmber.withValues(alpha: 0.1)
-                  : BeadLensTheme.infoBlue.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isManualFallback
-                    ? BeadLensTheme.arcAmber.withValues(alpha: 0.4)
-                    : BeadLensTheme.infoBlue.withValues(alpha: 0.4),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  isManualFallback
-                      ? Icons.edit_note_rounded
-                      : Icons.auto_awesome_outlined,
-                  size: 18,
-                  color: isManualFallback
-                      ? BeadLensTheme.arcAmber
-                      : BeadLensTheme.infoBlue,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    isManualFallback
-                        ? 'Visual Review Mode — tap "Pin Defect" to annotate visible surface flaws.'
-                        : 'Automated surface screening complete. Confirm or adjust findings below.',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: BeadLensTheme.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (aiSummary != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: BeadLensTheme.surface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: BeadLensTheme.infoBlue.withValues(alpha: 0.45),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+      body: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          isDesktop ? 28 : 16,
+          10,
+          isDesktop ? 28 : 16,
+          36,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1180),
+            child: isDesktop
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.fact_check_outlined,
-                        size: 16,
-                        color: BeadLensTheme.infoBlue,
+                      Expanded(
+                        flex: 11,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: viewerWidgets,
+                        ),
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'SURFACE ASSESSMENT',
-                        style: BeadLensTheme.mono(
-                          size: 11,
-                          weight: FontWeight.w700,
-                          color: BeadLensTheme.infoBlue,
+                      const SizedBox(width: 22),
+                      Expanded(
+                        flex: 9,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: detailsWidgets,
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    aiSummary,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      color: BeadLensTheme.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          _NdtImpactCard(findings: _detail.findings),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              StatusPill(label: ins.status.label, color: ins.status.color),
-              StatusPill(
-                label: 'SEV: ${ins.overallSeverity.label}',
-                color: ins.overallSeverity.color,
-              ),
-              if (ins.tiltDegrees != null)
-                StatusPill(
-                  label: 'TILT ${ins.tiltDegrees!.toStringAsFixed(0)}°',
-                  color: BeadLensTheme.infoBlue,
-                ),
-              if (ins.material != null && ins.material!.isNotEmpty)
-                StatusPill(
-                  label: ins.material!.toUpperCase(),
-                  color: BeadLensTheme.textMuted,
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'SURFACE FINDINGS (${_detail.findings.length})',
-            style: BeadLensTheme.mono(
-              size: 12,
-              weight: FontWeight.w700,
-              color: BeadLensTheme.textMuted,
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (_detail.findings.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Text(
-                  'No defect boxes recorded yet. Tap "Pin Defect" to mark a surface flaw, or mark Pass if the weld bead is clean.',
-                  style: TextStyle(
-                    color: BeadLensTheme.textMuted,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            )
-          else
-            for (final f in _detail.findings) ...[
-              Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: _selectedFindingId == f.id
-                        ? f.severity.color
-                        : BeadLensTheme.border,
-                    width: _selectedFindingId == f.id ? 2.0 : 1.0,
-                  ),
-                ),
-                child: ListTile(
-                  onTap: () => setState(() => _selectedFindingId = f.id),
-                  leading: Icon(
-                    f.confirmed
-                        ? Icons.verified_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    color: f.confirmed
-                        ? BeadLensTheme.passGreen
-                        : BeadLensTheme.arcAmber,
-                  ),
-                  title: Text(
-                    f.category.label,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    '${f.severity.label} · ${f.source == 'inspector' ? 'INSPECTOR' : 'SCAN'}'
-                    '${f.confidence != null ? ' · ${(f.confidence! * 100).toStringAsFixed(0)}%' : ''}'
-                    '${f.note != null ? '\n${f.note}' : ''}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: BeadLensTheme.textMuted,
-                    ),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      IconButton(
-                        tooltip: 'Edit finding',
-                        onPressed: _busy ? null : () => _editFinding(f),
-                        icon: const Icon(Icons.edit_outlined, size: 19),
-                      ),
-                      IconButton(
-                        tooltip: f.confirmed ? 'Unconfirm' : 'Confirm',
-                        onPressed: _busy ? null : () => _toggleConfirm(f),
-                        icon: const Icon(Icons.check_rounded, size: 20),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete finding',
-                        onPressed: _busy ? null : () => _deleteFinding(f),
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 20,
-                          color: BeadLensTheme.failRed,
-                        ),
-                      ),
+                      ...viewerWidgets,
+                      const SizedBox(height: 14),
+                      ...detailsWidgets,
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Inspector Verdict',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 10),
-                  SegmentedButton<InspectionStatus>(
-                    segments: const [
-                      ButtonSegment(
-                        value: InspectionStatus.pass,
-                        label: Text('Pass'),
-                      ),
-                      ButtonSegment(
-                        value: InspectionStatus.needsReview,
-                        label: Text('Review'),
-                      ),
-                      ButtonSegment(
-                        value: InspectionStatus.fail,
-                        label: Text('Fail'),
-                      ),
-                    ],
-                    selected: {_verdict},
-                    onSelectionChanged: _busy
-                        ? null
-                        : (s) => setState(() => _verdict = s.first),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<SeverityLevel>(
-                    initialValue: _severity,
-                    decoration: const InputDecoration(
-                      labelText: 'Overall Surface Severity',
-                    ),
-                    items: SeverityLevel.values
-                        .map(
-                          (s) => DropdownMenuItem(
-                            value: s,
-                            child: Text(s.label),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: _busy
-                        ? null
-                        : (v) {
-                            if (v != null) setState(() => _severity = v);
-                          },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _notesCtrl,
-                    enabled: !_busy,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Inspector Notes',
-                      hintText: 'e.g. Grind undercut and re-weld pass 2',
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  ElevatedButton(
-                    onPressed: _busy ? null : _saveVerdict,
-                    child: _busy
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text('Save Verdict'),
-                  ),
-                ],
-              ),
-            ),
           ),
-          const SizedBox(height: 14),
-          const ModalityScopeBanner(compact: true),
-        ],
+        ),
       ),
     );
   }

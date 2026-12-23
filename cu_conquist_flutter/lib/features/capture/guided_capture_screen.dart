@@ -13,6 +13,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 
 import '../../core/app_theme.dart';
 import '../../providers/inspection_provider.dart';
+import '../../widgets/beadlens_logo.dart';
 import '../../widgets/status_badges.dart';
 
 /// Guided camera capture with live tilt/steadiness HUD and glare pre-check.
@@ -380,38 +381,39 @@ class _GuidedCaptureScreenState extends ConsumerState<GuidedCaptureScreen> {
                 children: [
                   if (_controller != null)
                     Center(child: CameraPreview(_controller!)),
-                  // Weld-bead framing reticle.
+                  // Weld-bead precision framing reticle.
                   IgnorePointer(
                     child: Center(
-                      child: Container(
-                        width: MediaQuery.of(context).size.width * 0.82,
-                        height: 170,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
+                      child: SizedBox(
+                        width: (MediaQuery.of(context).size.width * 0.82).clamp(
+                          220.0,
+                          520.0,
+                        ),
+                        height: 185,
+                        child: CustomPaint(
+                          painter: _OpticalReticlePainter(
                             color: ready
                                 ? BeadLensTheme.passGreen
                                 : BeadLensTheme.arcAmber,
-                            width: 2.2,
                           ),
-                        ),
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: Container(
-                            margin: const EdgeInsets.only(top: 8),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.65),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'ALIGN WELD BEAD INSIDE FRAME',
-                              style: BeadLensTheme.mono(
-                                size: 10,
-                                color: Colors.white,
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: Container(
+                              margin: const EdgeInsets.only(top: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.65),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'ALIGN WELD BEAD INSIDE FRAME',
+                                style: BeadLensTheme.mono(
+                                  size: 10,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ),
@@ -568,64 +570,62 @@ class _PermissionExplainer extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Icon(
-                        Icons.center_focus_strong_rounded,
-                        size: 46,
-                        color: BeadLensTheme.arcAmber,
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: BeadLensTheme.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: BeadLensTheme.border),
+                  boxShadow: BeadLensTheme.cardShadow,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(child: BeadLensLogo(size: 52)),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Why BeadLens Needs Camera Access',
+                      textAlign: TextAlign.center,
+                      style: BeadLensTheme.display(size: 24),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      '• Camera captures close-up weld seams and checks surface glare.\n'
+                      '• Motion sensors guide you to hold the phone level and steady.\n'
+                      '• Photos are stored privately in your workshop on Serverpod Cloud.',
+                      style: TextStyle(
+                        color: BeadLensTheme.textMuted,
+                        fontSize: 13.5,
+                        height: 1.55,
                       ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Why BeadLens Needs Camera Access',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    ),
+                    const SizedBox(height: 22),
+                    ElevatedButton(
+                      onPressed: busy ? null : onContinue,
+                      child: const Text('Enable Camera & Start'),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : onPickFile,
+                      icon: const Icon(Icons.photo_library_outlined, size: 18),
+                      label: Text(
+                        busy
+                            ? 'Loading Image...'
+                            : 'Upload Existing Weld Photo',
                       ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        '• Camera captures close-up weld seams and checks surface glare.\n'
-                        '• Motion sensors guide you to hold the phone level and steady.\n'
-                        '• Photos are stored privately in your workshop on Serverpod Cloud.',
-                        style: TextStyle(
-                          color: BeadLensTheme.textMuted,
-                          height: 1.5,
-                        ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Uploading a saved photo skips live tilt/steadiness guidance.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: BeadLensTheme.textMuted,
                       ),
-                      const SizedBox(height: 20),
-                      ElevatedButton(
-                        onPressed: busy ? null : onContinue,
-                        child: const Text('Enable Camera & Start'),
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: busy ? null : onPickFile,
-                        icon: const Icon(Icons.photo_library_outlined),
-                        label: Text(
-                          busy
-                              ? 'Loading Image...'
-                              : 'Upload Existing Weld Photo',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Uploading a saved photo skips live tilt/steadiness guidance.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: BeadLensTheme.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -665,130 +665,152 @@ class _ReviewCaptureView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('REVIEW CAPTURE')),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: AspectRatio(
-              aspectRatio: 4 / 3,
-              child: Image.memory(jpegBytes, fit: BoxFit.cover),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: BeadLensTheme.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: BeadLensTheme.border),
+                    boxShadow: BeadLensTheme.cardShadow,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      color: BeadLensTheme.surfaceElevated,
+                      child: AspectRatio(
+                        aspectRatio: 4 / 3,
+                        child: Image.memory(jpegBytes, fit: BoxFit.contain),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (tiltDegrees != null)
+                      StatusPill(
+                        label: 'TILT ${tiltDegrees!.toStringAsFixed(0)}°',
+                        color: tiltDegrees! <= 15
+                            ? BeadLensTheme.passGreen
+                            : BeadLensTheme.arcAmber,
+                      ),
+                    if (stabilityScore != null)
+                      StatusPill(
+                        label: 'STEADY ${stabilityScore!.toStringAsFixed(0)}%',
+                        color: stabilityScore! >= 72
+                            ? BeadLensTheme.passGreen
+                            : BeadLensTheme.arcAmber,
+                      ),
+                    if (lightingScore != null)
+                      StatusPill(
+                        label: 'LIGHT ${lightingScore!.toStringAsFixed(0)}%',
+                        color: lightingWarning == null
+                            ? BeadLensTheme.passGreen
+                            : BeadLensTheme.arcAmber,
+                      ),
+                  ],
+                ),
+                if (lightingWarning != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: BeadLensTheme.arcAmber.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: BeadLensTheme.arcAmber.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Text(
+                      lightingWarning!,
+                      style: const TextStyle(
+                        color: BeadLensTheme.arcAmber,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                TextField(
+                  controller: weldTagCtrl,
+                  enabled: !submitting,
+                  decoration: const InputDecoration(
+                    labelText: 'Weld Tag / Joint ID',
+                    hintText: 'e.g. JOINT-A12',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: materialCtrl,
+                  enabled: !submitting,
+                  decoration: const InputDecoration(
+                    labelText: 'Material (optional)',
+                    hintText: 'e.g. Mild Steel, SS304',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final mat in const [
+                      'Mild Steel',
+                      'SS304',
+                      'Aluminum',
+                      'Cast Iron',
+                    ])
+                      ActionChip(
+                        label: Text(mat, style: const TextStyle(fontSize: 12)),
+                        backgroundColor: BeadLensTheme.surface,
+                        side: const BorderSide(color: BeadLensTheme.border),
+                        onPressed: submitting
+                            ? null
+                            : () => materialCtrl.text = mat,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: submitting ? null : onRetake,
+                        child: const Text('Retake'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton(
+                        onPressed: submitting ? null : onSubmit,
+                        child: submitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Submit & Screen'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (tiltDegrees != null)
-                StatusPill(
-                  label: 'TILT ${tiltDegrees!.toStringAsFixed(0)}°',
-                  color: tiltDegrees! <= 15
-                      ? BeadLensTheme.passGreen
-                      : BeadLensTheme.arcAmber,
-                ),
-              if (stabilityScore != null)
-                StatusPill(
-                  label: 'STEADY ${stabilityScore!.toStringAsFixed(0)}%',
-                  color: stabilityScore! >= 72
-                      ? BeadLensTheme.passGreen
-                      : BeadLensTheme.arcAmber,
-                ),
-              if (lightingScore != null)
-                StatusPill(
-                  label: 'LIGHT ${lightingScore!.toStringAsFixed(0)}%',
-                  color: lightingWarning == null
-                      ? BeadLensTheme.passGreen
-                      : BeadLensTheme.arcAmber,
-                ),
-            ],
-          ),
-          if (lightingWarning != null) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: BeadLensTheme.arcAmber.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: BeadLensTheme.arcAmber.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Text(
-                lightingWarning!,
-                style: const TextStyle(
-                  color: BeadLensTheme.arcAmber,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          TextField(
-            controller: weldTagCtrl,
-            enabled: !submitting,
-            decoration: const InputDecoration(
-              labelText: 'Weld Tag / Joint ID',
-              hintText: 'e.g. JOINT-A12',
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: materialCtrl,
-            enabled: !submitting,
-            decoration: const InputDecoration(
-              labelText: 'Material (optional)',
-              hintText: 'e.g. Mild Steel, SS304',
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              for (final mat in const [
-                'Mild Steel',
-                'SS304',
-                'Aluminum',
-                'Cast Iron',
-              ])
-                ActionChip(
-                  label: Text(mat, style: const TextStyle(fontSize: 12)),
-                  backgroundColor: BeadLensTheme.surface,
-                  side: const BorderSide(color: BeadLensTheme.border),
-                  onPressed: submitting ? null : () => materialCtrl.text = mat,
-                ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: submitting ? null : onRetake,
-                  child: const Text('Retake'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: ElevatedButton(
-                  onPressed: submitting ? null : onSubmit,
-                  child: submitting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Submit & Screen'),
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -909,4 +931,55 @@ class _SpiritLevelBubble extends StatelessWidget {
       ),
     );
   }
+}
+
+class _OpticalReticlePainter extends CustomPainter {
+  const _OpticalReticlePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final cornerPaint = Paint()
+      ..color = color
+      ..strokeWidth = 3.0
+      ..strokeCap = StrokeCap.square
+      ..style = PaintingStyle.stroke;
+
+    const len = 24.0;
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, len)
+        ..lineTo(0, 0)
+        ..lineTo(len, 0)
+        ..moveTo(w - len, 0)
+        ..lineTo(w, 0)
+        ..lineTo(w, len)
+        ..moveTo(0, h - len)
+        ..lineTo(0, h)
+        ..lineTo(len, h)
+        ..moveTo(w - len, h)
+        ..lineTo(w, h)
+        ..lineTo(w, h - len),
+      cornerPaint,
+    );
+
+    // Subtle hairline centerline guide.
+    final guidePaint = Paint()
+      ..color = color.withValues(alpha: 0.45)
+      ..strokeWidth = 1.0;
+    canvas.drawLine(Offset(14, h / 2), Offset(w - 14, h / 2), guidePaint);
+    canvas.drawLine(
+      Offset(w / 2, h / 2 - 12),
+      Offset(w / 2, h / 2 + 12),
+      guidePaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _OpticalReticlePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
