@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -22,13 +23,12 @@ class AnalysisOutcome {
   final String? triageNote;
 }
 
-/// 2-stage hybrid surface-defect analyzer:
-/// 1) Spatial detector via Roboflow (`roboflowApiKey`, `roboflowModelId`) with
-///    2nd-pass center macro crop for wide-angle shots.
-/// 2) Multimodal verification & triage via Gemini (`geminiApiKey`, `geminiModel`),
-///    identifying specific surface flaws and writing an inspector summary.
+/// 2-stage parallel surface-defect analyzer:
+/// 1) Spatial detector with contrast-enhanced center macro-crop fallback.
+/// 2) Multimodal surface triage with explicit defect morphology criteria.
 ///
-/// Falls back cleanly to `manual_review_fallback` if neither key is set.
+/// Both stages run concurrently (`Future.wait`) and merge via IoU deduplication.
+/// Falls back cleanly to `manual_review_fallback` if neither key is configured.
 class DefectAnalyzer {
   DefectAnalyzer._();
 
@@ -76,82 +76,68 @@ class DefectAnalyzer {
         byteData.lengthInBytes,
       );
 
-      var stage1Findings = <DefectFinding>[];
-      var roboflowOk = false;
-
-      if (hasRoboflow) {
-        final pass1 = await _runRoboflowPass(
-          session,
-          inspectionId: inspectionId,
-          bytes: bytes,
-          modelId: modelId,
-          apiKey: rfKey,
-          fallbackWidth: imageWidth,
-          fallbackHeight: imageHeight,
-        );
-
-        if (pass1 != null) {
-          roboflowOk = true;
-          if (pass1.isNotEmpty) {
-            stage1Findings = pass1;
-          } else {
-            // Pass 2: center 55% macro crop for wide-angle phone captures.
-            final macro = await _runCenterMacroCrop(
+      // Run Stage 1 (spatial detector) and Stage 2 (surface triage) in parallel.
+      final stage1Future = hasRoboflow
+          ? _runStage1WithMacro(
               session,
               inspectionId: inspectionId,
               bytes: bytes,
               modelId: modelId,
               apiKey: rfKey,
-            );
-            if (macro != null && macro.isNotEmpty) {
-              stage1Findings = macro;
-            }
-          }
-        }
-      }
+              fallbackWidth: imageWidth,
+              fallbackHeight: imageHeight,
+            )
+          : Future<List<DefectFinding>?>.value(null);
 
-      if (hasGemini) {
-        final geminiResult = await _runGeminiTriage(
-          session,
-          inspectionId: inspectionId,
-          bytes: bytes,
-          geminiKey: geminiKey,
-          geminiModel: geminiModel,
-          stage1Findings: stage1Findings,
-        );
+      final stage2Future = hasGemini
+          ? _runGeminiTriage(
+              session,
+              inspectionId: inspectionId,
+              bytes: bytes,
+              geminiKey: geminiKey,
+              geminiModel: geminiModel,
+            )
+          : Future<_GeminiTriageResult?>.value(null);
 
-        if (geminiResult != null) {
-          final combined = <DefectFinding>[...stage1Findings];
-          final hasOnlyGeneric =
-              stage1Findings.isEmpty ||
-              stage1Findings.every(
-                (f) => f.category == DefectCategory.unclassified,
-              );
-          if (hasOnlyGeneric) {
-            combined.addAll(geminiResult.findings);
-          }
+      final results = await Future.wait<Object?>([stage1Future, stage2Future]);
+      final stage1Findings = results[0] as List<DefectFinding>?;
+      final stage2Result = results[1] as _GeminiTriageResult?;
 
-          return AnalysisOutcome(
-            source: roboflowOk ? 'hybrid_roboflow_gemini' : 'gemini_vision',
-            modelVersion: roboflowOk ? '$modelId + $geminiModel' : geminiModel,
-            findings: combined,
-            triageNote: geminiResult.summary,
-          );
-        }
-      }
+      final roboflowOk = stage1Findings != null;
+      final geminiOk = stage2Result != null;
 
-      if (roboflowOk) {
+      if (!roboflowOk && !geminiOk) {
         return AnalysisOutcome(
-          source: 'roboflow_hosted',
-          modelVersion: modelId,
-          findings: stage1Findings,
+          source: 'manual_review_fallback',
+          modelVersion: null,
+          findings: const [],
         );
       }
+
+      final merged = _mergeWithIou(
+        stage1Findings ?? const [],
+        stage2Result?.findings ?? const [],
+      );
+
+      final source = switch ((roboflowOk, geminiOk)) {
+        (true, true) => 'hybrid_roboflow_gemini',
+        (true, false) => 'roboflow_hosted',
+        (false, true) => 'gemini_vision',
+        _ => 'manual_review_fallback',
+      };
+
+      final version = switch ((roboflowOk, geminiOk)) {
+        (true, true) => '$modelId + $geminiModel',
+        (true, false) => modelId,
+        (false, true) => geminiModel,
+        _ => null,
+      };
 
       return AnalysisOutcome(
-        source: 'manual_review_fallback',
-        modelVersion: null,
-        findings: const [],
+        source: source,
+        modelVersion: version,
+        findings: merged,
+        triageNote: stage2Result?.summary,
       );
     } catch (e, st) {
       session.log(
@@ -165,6 +151,37 @@ class DefectAnalyzer {
         findings: const [],
       );
     }
+  }
+
+  static Future<List<DefectFinding>?> _runStage1WithMacro(
+    Session session, {
+    required int inspectionId,
+    required Uint8List bytes,
+    required String modelId,
+    required String apiKey,
+    required int fallbackWidth,
+    required int fallbackHeight,
+  }) async {
+    final pass1 = await _runRoboflowPass(
+      session,
+      inspectionId: inspectionId,
+      bytes: bytes,
+      modelId: modelId,
+      apiKey: apiKey,
+      fallbackWidth: fallbackWidth,
+      fallbackHeight: fallbackHeight,
+    );
+    if (pass1 == null) return null;
+    if (pass1.isNotEmpty) return pass1;
+
+    final macro = await _runCenterMacroCrop(
+      session,
+      inspectionId: inspectionId,
+      bytes: bytes,
+      modelId: modelId,
+      apiKey: apiKey,
+    );
+    return macro ?? pass1;
   }
 
   static Future<List<DefectFinding>?> _runCenterMacroCrop(
@@ -186,15 +203,18 @@ class DefectAnalyzer {
     final cropW = (decoded.width * cropFrac).round();
     final cropH = (decoded.height * cropFrac).round();
 
-    final cropped = img.copyCrop(
+    var cropped = img.copyCrop(
       decoded,
       x: cropX,
       y: cropY,
       width: cropW,
       height: cropH,
     );
+    // Boost contrast slightly so hairline cracks and pinholes stand out.
+    cropped = img.contrast(cropped, contrast: 118);
+
     final croppedBytes = Uint8List.fromList(
-      img.encodeJpg(cropped, quality: 85),
+      img.encodeJpg(cropped, quality: 86),
     );
 
     return _runRoboflowPass(
@@ -209,7 +229,7 @@ class DefectAnalyzer {
       offsetY: offsetFrac,
       scaleX: cropFrac,
       scaleY: cropFrac,
-      cropNoteSuffix: ' (center macro crop)',
+      cropNoteSuffix: ' (macro crop)',
     );
   }
 
@@ -242,7 +262,7 @@ class DefectAnalyzer {
 
     if (response.statusCode != 200) {
       session.log(
-        'DefectAnalyzer HTTP ${response.statusCode} from Roboflow',
+        'DefectAnalyzer spatial HTTP ${response.statusCode}',
         level: LogLevel.warning,
       );
       return null;
@@ -310,21 +330,22 @@ class DefectAnalyzer {
     required Uint8List bytes,
     required String geminiKey,
     required String geminiModel,
-    required List<DefectFinding> stage1Findings,
   }) async {
     try {
-      final stage1Summary = stage1Findings.isEmpty
-          ? 'Stage-1 object detector returned 0 detections.'
-          : 'Stage-1 detector found ${stage1Findings.length} region(s): '
-                '${stage1Findings.map((f) => f.note ?? f.category.name).join(', ')}.';
-
-      final prompt =
-          '''
+      const prompt = '''
 You are assisting a welding visual-inspection tool (RGB surface screening only).
-$stage1Summary
 
-Inspect ONLY visible surface features of the weld bead in this RGB photo.
-Do NOT claim internal/subsurface defects (like lack of penetration or internal porosity).
+Inspect ONLY visible surface features of the weld bead and adjacent base metal in this RGB photo.
+Do NOT claim internal/subsurface defects (such as lack of penetration or internal porosity).
+
+Visual morphology rubric:
+- crack: sharp dark linear fissure on or beside the weld bead
+- surfacePorosity: circular gas pinholes or clustered surface cavities
+- undercut: melted groove along the weld toe where base metal is recessed
+- spatter: expelled metallic droplets/globules stuck to the bead or plate
+- slagInclusion: dark crusty or glassy residue trapped on the weld surface
+- overlap: cold weld metal rolled over the base plate without proper fusion
+
 Return strict JSON with this exact schema:
 {
   "summary": "1-2 concise sentences describing visible weld surface condition and rework advice if needed.",
@@ -341,7 +362,7 @@ Rules:
 - box_2d coordinates must be integers 0..1000 normalized to the image.
 - If the weld looks visually clean on the surface, return "findings": [].
 - Inspect BOTH the weld bead itself AND the surrounding base metal.
-- For widespread spatter, cover all distinct spatter clusters (both on the bead and on the plate) using tight regional boxes, up to 12 boxes total.
+- For widespread spatter or clustered pores, cover all distinct regions with tight boxes, up to 12 boxes total.
 ''';
 
       final uri = Uri.parse(
@@ -380,7 +401,7 @@ Rules:
 
       if (response.statusCode != 200) {
         session.log(
-          'Gemini triage HTTP ${response.statusCode}: ${response.body}',
+          'Surface triage HTTP ${response.statusCode}',
           level: LogLevel.warning,
         );
         return null;
@@ -453,12 +474,58 @@ Rules:
       );
     } catch (e, st) {
       session.log(
-        'Gemini triage skipped: $e',
+        'Surface triage skipped: $e',
         level: LogLevel.warning,
         stackTrace: st,
       );
       return null;
     }
+  }
+
+  /// Merges Stage 1 spatial detections and Stage 2 observations, replacing
+  /// generic `unclassified` boxes when a specific overlapping defect exists
+  /// and dropping duplicates with IoU > 0.45.
+  static List<DefectFinding> _mergeWithIou(
+    List<DefectFinding> stage1,
+    List<DefectFinding> stage2,
+  ) {
+    final merged = <DefectFinding>[];
+
+    for (final s1 in stage1) {
+      final hasSpecificOverlap =
+          s1.category == DefectCategory.unclassified &&
+          stage2.any((s2) => _iou(s1, s2) > 0.35);
+      if (!hasSpecificOverlap) {
+        merged.add(s1);
+      }
+    }
+
+    for (final s2 in stage2) {
+      final overlapsExisting = merged.any((m) => _iou(m, s2) > 0.45);
+      if (!overlapsExisting) {
+        merged.add(s2);
+      }
+    }
+
+    return merged;
+  }
+
+  static double _iou(DefectFinding a, DefectFinding b) {
+    final ax2 = a.boxX + a.boxWidth;
+    final ay2 = a.boxY + a.boxHeight;
+    final bx2 = b.boxX + b.boxWidth;
+    final by2 = b.boxY + b.boxHeight;
+
+    final interX1 = math.max(a.boxX, b.boxX);
+    final interY1 = math.max(a.boxY, b.boxY);
+    final interX2 = math.min(ax2, bx2);
+    final interY2 = math.min(ay2, by2);
+
+    if (interX2 <= interX1 || interY2 <= interY1) return 0.0;
+    final interArea = (interX2 - interX1) * (interY2 - interY1);
+    final unionArea =
+        a.boxWidth * a.boxHeight + b.boxWidth * b.boxHeight - interArea;
+    return unionArea > 0 ? interArea / unionArea : 0.0;
   }
 
   static DefectCategory _mapCategory(String raw) {
