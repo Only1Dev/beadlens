@@ -475,6 +475,8 @@ class _InspectionDetailScreenState
             ),
           ],
           const SizedBox(height: 14),
+          _NdtImpactCard(findings: _detail.findings),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -789,5 +791,86 @@ class _ManualDefectSheetState extends State<_ManualDefectSheet> {
         ],
       ),
     );
+  }
+}
+
+class _NdtImpactCard extends StatelessWidget {
+  const _NdtImpactCard({required this.findings});
+
+  final List<DefectFinding> findings;
+
+  @override
+  Widget build(BuildContext context) {
+    final areaPct =
+        (findings.fold<double>(
+                  0.0,
+                  (sum, f) => sum + (f.boxWidth * f.boxHeight),
+                ) *
+                100.0)
+            .clamp(0.0, 100.0);
+
+    final impact = _describeNdtImpact(findings);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'NDT IMPACT & COVERAGE',
+                  style: BeadLensTheme.mono(
+                    size: 11,
+                    weight: FontWeight.w700,
+                    color: BeadLensTheme.textMuted,
+                  ),
+                ),
+                StatusPill(
+                  label: '${areaPct.toStringAsFixed(1)}% FRAME AREA',
+                  color: areaPct >= 15
+                      ? BeadLensTheme.failRed
+                      : areaPct > 0
+                      ? BeadLensTheme.arcAmber
+                      : BeadLensTheme.passGreen,
+                  compact: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              impact,
+              style: const TextStyle(
+                fontSize: 12.5,
+                height: 1.4,
+                color: BeadLensTheme.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _describeNdtImpact(List<DefectFinding> findings) {
+    if (findings.isEmpty) {
+      return 'No visible surface discontinuities flagged. Visual surface baseline clear; verify internal soundness via RT/UT if code-mandated.';
+    }
+    final cats = findings.map((f) => f.category).toSet();
+    if (cats.contains(DefectCategory.crack)) {
+      return 'High Structural Risk: Surface cracks act as stress concentrators under load. Grind out discontinuity, re-weld, and verify with Dye Penetrant (PT).';
+    }
+    if (cats.contains(DefectCategory.undercut) ||
+        cats.contains(DefectCategory.overlap) ||
+        cats.contains(DefectCategory.surfacePorosity) ||
+        cats.contains(DefectCategory.slagInclusion)) {
+      return 'Moderate Integrity Impact: Surface cavities, slag, or toe undercut reduce effective throat thickness and fatigue life. Dress weld and re-inspect.';
+    }
+    if (cats.contains(DefectCategory.spatter)) {
+      return 'Surface Prep Impact: Spatter droplets pose minimal direct structural risk but interfere with coating and NDE. Wire-brush or chip clean.';
+    }
+    return 'Surface Anomaly Flagged: Review marked regions and confirm severity before structural sign-off.';
   }
 }

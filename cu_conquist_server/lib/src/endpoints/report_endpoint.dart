@@ -124,17 +124,26 @@ class ReportEndpoint extends Endpoint {
       _ => 'is PENDING FURTHER REVIEW',
     };
 
+    final areaPct =
+        (findings.fold<double>(
+                  0.0,
+                  (sum, f) => sum + (f.boxWidth * f.boxHeight),
+                ) *
+                100.0)
+            .clamp(0.0, 100.0);
+
     final buf = StringBuffer()
       ..writeln('BEADLENS — VISUAL WELD SCREENING REPORT')
       ..writeln('Joint ${inspection.weldTag} ($materialText) | $workshopName')
       ..writeln('Inspected by $inspectorName on $dateText UTC')
       ..writeln('')
-      ..writeln('1. EXECUTIVE SUMMARY')
+      ..writeln('1. EXECUTIVE SUMMARY & NDT IMPACT')
       ..writeln(
         'Weld joint ${inspection.weldTag} $verdictPhrase with an overall '
         'surface severity rating of ${inspection.overallSeverity.name.toUpperCase()}. '
-        'A total of ${findings.length} surface observation(s) were logged using '
-        '${_describeAnalysisMode(inspection)}.',
+        'A total of ${findings.length} surface observation(s) covering '
+        '${areaPct.toStringAsFixed(1)}% of the inspected frame were logged using '
+        '${_describeAnalysisMode(inspection)}. ${_ndtImpactSummary(findings)}',
       );
 
     if (inspection.tiltDegrees != null ||
@@ -232,5 +241,25 @@ class ReportEndpoint extends Endpoint {
       'gemini_vision' => 'BeadLens automated surface screening',
       _ => 'manual inspector visual annotation',
     };
+  }
+
+  static String _ndtImpactSummary(List<DefectFinding> findings) {
+    if (findings.isEmpty) {
+      return 'NDT Impact: Visual surface baseline clear; internal soundness still requires RT/UT where specified.';
+    }
+    final cats = findings.map((f) => f.category).toSet();
+    if (cats.contains(DefectCategory.crack)) {
+      return 'NDT Impact: High structural risk due to surface cracking; grind out, re-weld, and perform Dye Penetrant (PT) follow-up.';
+    }
+    if (cats.contains(DefectCategory.undercut) ||
+        cats.contains(DefectCategory.overlap) ||
+        cats.contains(DefectCategory.surfacePorosity) ||
+        cats.contains(DefectCategory.slagInclusion)) {
+      return 'NDT Impact: Moderate integrity risk affecting effective throat and fatigue life; dress weld and re-inspect.';
+    }
+    if (cats.contains(DefectCategory.spatter)) {
+      return 'NDT Impact: Low structural risk (surface spatter); wire-brush or chip clean prior to coating.';
+    }
+    return 'NDT Impact: Flagged surface anomaly requires inspector verification.';
   }
 }
