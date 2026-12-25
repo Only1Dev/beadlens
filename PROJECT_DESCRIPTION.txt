@@ -1,0 +1,70 @@
+BEADLENS — PROJECT DESCRIPTION
+==============================
+
+Tagline:
+Pocket-grade visual weld screening, backed by a shared quality ledger.
+
+Hackathon Track:
+LightHouse x Serverpod Hackathon — Challenge 02: Superpowers in Your Pocket
+
+Live Links:
+- Web Application: https://beadlens.serverpod.space/
+- API Endpoint:    https://beadlens.api.serverpod.space/
+- GitHub Repo:     https://github.com/Only1Dev/beadlens
+
+Overview:
+Small fabrication shops, workshops, and engineering labs often rely on manual
+visual checks and scattered chat messages to track weld quality. BeadLens turns
+a smartphone or browser into a structured, workshop-ready visual weld inspection
+tool backed by Serverpod 4, PostgreSQL, private cloud file storage, and real-time
+multi-device synchronization.
+
+What It Does:
+1. Guided Weld Capture (Camera + Motion Sensors):
+   - Presents a clear permission explanation before requesting camera access.
+   - Coaches the inspector in real time using accelerometer tilt angle, hand
+     steadiness, a digital spirit-level bubble, and a precision corner-bracket
+     reticle so weld beads are captured level and glare-free.
+   - Also supports uploading existing weld photos when testing saved specimens.
+
+2. Surface Defect Screening & Interactive Review:
+   - Uploads captures privately via Serverpod's 3-step signed upload flow.
+   - Runs automated two-stage parallel surface screening with contrast-enhanced
+     macro cropping and IoU box deduplication to localize visible surface flaws
+     (surface cracks, surface porosity, undercut, weld spatter, slag/inclusions,
+     and overlap).
+   - Displays pixel-aligned, pinch-to-zoom bounding boxes with overlay toggles
+     (All Boxes / Confirmed / Raw Photo), affected frame area %, NDT engineering
+     impact guidance, and full manual editing (pin, reclassify, confirm, delete).
+
+3. Synchronized Workshop Ledger & Live Updates:
+   - Inspectors create or join shared workshops using a 6-character join code,
+     with the ability to leave and switch workshops without losing historical
+     records.
+   - Serverpod Streams push live updates across connected devices whenever an
+     inspection is added, reviewed, or updated.
+
+4. Rework Comparison, Analytics & Reporting:
+   - Includes side-by-side Before / After inspection comparison tracking both
+     finding count delta and surface area delta.
+   - Summarizes workshop quality with a reviewed pass-rate arc gauge, defect
+     category breakdown, and formatted shareable inspection reports.
+
+Technical Architecture:
+- Frontend: Flutter + Riverpod (responsive Warm Ivory UI with desktop sidebar /
+  2-column split views and mobile-first bottom navigation).
+- Backend:  Serverpod 4.2.0 (authenticated endpoints with workshop-level access
+  isolation, Serverpod Streams, private cloud storage, PostgreSQL ORM).
+- Client:   Generated type-safe Serverpod Dart RPC client.
+- Hosting:  Deployed on Serverpod Cloud with managed PostgreSQL and secrets.
+
+Honest Technical Scope:
+BeadLens screens visible surface features from RGB imagery only. Internal or
+subsurface discontinuities (such as lack of penetration or subsurface porosity)
+cannot be detected by ordinary RGB cameras and require radiographic (RT) or
+ultrasonic (UT) testing in future dual-modality inspection workflows.
+
+Security:
+All credentials and service keys are excluded from Git and client bundles.
+Local secrets stay in gitignored server config files, and production secrets
+are managed securely through Serverpod Cloud.

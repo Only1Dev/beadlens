@@ -5,19 +5,24 @@
 # Pubspec overrides
 pubspec_overrides.yaml
 
-# Agents
+# Local agent, editor, and skill configs
 .dart_skills/
 .agents/
 .claude/
 .gemini/
 .cursor/
-.vscode/mcp.json
 .codex/
+.config/
 .mcp.json
+.vscode/
+AGENTS.md
 
 # Serverpod Cloud CLI
 .scloud/
 
-# Serverpod App Studio: this machine's preview address and screenshots
-.appstudio/preview.json
-.appstudio/screenshots/
+# Serverpod App Studio local state & screenshots
+.appstudio/
+
+# Secrets (belt-and-suspenders alongside cu_conquist_server/.gitignore)
+**/config/passwords.yaml
+**/config/firebase_service_account_key.json

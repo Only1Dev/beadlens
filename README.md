@@ -2,27 +2,44 @@
 
 **Pocket-grade visual weld screening, backed by a shared quality ledger.**
 
-Built for **Challenge 02: Superpowers in Your Pocket** (LightHouse × Serverpod Hackathon) using Flutter, Riverpod, Serverpod 4, PostgreSQL, and Serverpod Cloud.
+Built for **Challenge 02: Superpowers in Your Pocket** (LightHouse × Serverpod Hackathon) with Flutter, Riverpod, Serverpod 4, PostgreSQL, and Serverpod Cloud.
 
 ---
 
-## Live Deployment
+## Live Links
 - **Web App:** https://beadlens.serverpod.space/
 - **API:** https://beadlens.api.serverpod.space/
+- **Repository:** https://github.com/Only1Dev/beadlens
 
-## Honest Technical Scope
-- **What BeadLens screens today:** **Visible surface weld features** from smartphone RGB captures (e.g., surface cracks, surface porosity, undercut, spatter, overlap/slag).
-- **What RGB cameras cannot detect:** Internal/subsurface defects such as subsurface porosity or lack of penetration. Those require radiographic (RT) or ultrasonic (UT) inspection (e.g., the RIAWELC 24,407-radiograph dataset in a future dual-modality pipeline).
-- **Human-in-the-loop:** AI findings are clearly tagged with their model provenance (`roboflow_hosted` or `manual_review_fallback`), never fabricate confidence scores, and can be confirmed, edited, or supplemented manually by the inspector.
+## Key Features
+- **Guided Weld Capture:** Live camera viewfinder with precision corner-bracket optical reticle, real-time accelerometer tilt and steadiness guidance (digital spirit-level bubble), lighting/glare pre-check, and optional photo upload for saved weld specimens.
+- **Surface Screening & Annotation:** Automated visual surface defect screening (surface crack, surface porosity, undercut, weld spatter, slag/inclusion, overlap) with normalized pinch-to-zoom bounding boxes, overlay mode toggle (`All Boxes` / `Confirmed` / `Raw Photo`), manual tap-to-pin defect boxes, and editable category/severity/note reviews.
+- **NDT Impact & Area Coverage:** Calculates affected frame area % from localized defect regions and attaches structured NDT engineering impact guidance for Pass / Review / Fail verdicts.
+- **Synchronized Workshop Ledger:** Multi-user team workspaces connected via a 6-character join code, private signed image storage, live updates via Serverpod Streams, search by weld tag/material, **Leave / Switch Workshop**, and **Before / After Re-Weld Comparison**.
+- **Analytics & Reports:** Reviewed weld pass-rate arc gauge, surface defect distribution chart, and formatted shareable inspection reports.
 
 ## Architecture
-- `cu_conquist_server/`: Serverpod 4.2.0 backend with PostgreSQL ORM, Serverpod Auth (`serverpod_auth_idp_server`), private signed file storage (`serverpod_cloud_storage`), and `DefectAnalyzer`.
-- `cu_conquist_client/`: Generated type-safe Serverpod RPC client.
-- `cu_conquist_flutter/`: Flutter + Riverpod app with guided `camera` + `sensors_plus` tilt/stability HUD, on-device glare/brightness pre-check, interactive normalized bounding-box annotation, and shareable inspection reports.
+```text
+Flutter App (Web / Mobile)
+  -> Generated Type-Safe Client (cu_conquist_client)
+  -> Serverpod 4 Endpoints (cu_conquist_server, login + workshop-scoped auth)
+  -> Private Cloud Storage & PostgreSQL (+ real-time Streams)
+  -> Typed Response
+```
 
-## Request Flow
-`Flutter App → Generated Client → Serverpod Endpoint (auth + workshop check) → Private Cloud Storage / PostgreSQL (+ DefectAnalyzer) → Typed Response`
+### Packages
+- `cu_conquist_server/` — Serverpod 4.2.0 backend, `.spy.yaml` models & PostgreSQL migrations, Email Auth, signed private file storage, real-time `WorkshopEvent` stream, screening service, KPI analytics, and report generation.
+- `cu_conquist_client/` — Generated type-safe RPC client.
+- `cu_conquist_flutter/` — Responsive Warm Ivory Flutter + Riverpod app (desktop sidebar & 2-column split views, mobile bottom navigation & guided camera capture).
 
-## Secrets & Security
-- API keys (`roboflowApiKey`, database credentials) are **never** committed to Git or bundled in Flutter.
-- Local secrets live in `cu_conquist_server/config/passwords.yaml` (gitignored); production secrets live in Serverpod Cloud (`serverpod cloud password set`).
+## Technical Scope
+- **Current scope:** Visible **surface** weld features captured in standard RGB imagery.
+- **Out of scope for RGB cameras:** Internal/subsurface discontinuities (e.g., subsurface porosity, lack of penetration), which require radiographic (RT) or ultrasonic (UT) non-destructive testing.
+
+## Local Setup & Security
+1. Open the repository with **Serverpod App Studio** (or Flutter 3.44+ & Serverpod CLI 4.2.0).
+2. Run database migrations via App Studio (`Ctrl+M`) or `serverpod create-migration` / start.
+3. Configure API credentials strictly via `cu_conquist_server/config/passwords.yaml` (gitignored) locally or via `serverpod cloud password set <NAME>` in production. No secrets are committed to this repository or bundled in the client app.
+
+## Project Summary File
+See [PROJECT_DESCRIPTION.txt](PROJECT_DESCRIPTION.txt) for a concise plain-text overview ready for sharing.
